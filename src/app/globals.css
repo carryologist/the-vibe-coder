@@ -59,6 +59,15 @@
   --color-outline-variant: #d8d3de;
 }
 
+/* Match the native date picker and its calendar icon to the site theme. */
+input[type="datetime-local"] {
+  color-scheme: dark;
+}
+
+[data-theme="light"] input[type="datetime-local"] {
+  color-scheme: light;
+}
+
 /* ── Base ── */
 body {
   font-family: var(--font-body);
