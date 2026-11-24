@@ -1,5 +1,6 @@
+import { recordGeneration } from "@/lib/production-generation";
 import { NextRequest, NextResponse } from "next/server";
-import { generateBlogPost } from "@/lib/claude";
+import { BLOG_GENERATION_MODEL, generateBlogPost } from "@/lib/claude";
 import { getSettings, DEFAULT_STYLE_PROMPT } from "@/lib/settings";
 import matter from "gray-matter";
 import { requireAdmin } from "@/lib/require-admin";
@@ -64,8 +65,9 @@ export async function POST(request: NextRequest) {
     // Post-process: strip code fences and enforce frontmatter invariants.
     const cleaned = stripCodeFences(mdx);
     const patched = patchFrontmatter(cleaned);
-
-    return NextResponse.json({ mdx: patched });
+    return NextResponse.json({
+      mdx: recordGeneration(patched, existingContent, BLOG_GENERATION_MODEL),
+    });
   } catch (error) {
     console.error("Generation error:", error);
     const message =

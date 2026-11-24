@@ -1,3 +1,4 @@
+export const BLOG_GENERATION_MODEL = "claude-sonnet-4-6";
 import Anthropic from "@anthropic-ai/sdk";
 import type { MessageParam } from "@anthropic-ai/sdk/resources/messages/messages";
 
@@ -140,7 +141,7 @@ Critical formatting rules:
   });
 
   const response = await client.messages.create({
-    model: "claude-sonnet-4-6",
+    model: BLOG_GENERATION_MODEL,
     max_tokens: 16000,
     system: systemPrompt,
     messages: [

@@ -119,3 +119,25 @@ Connected to Vercel for automatic deployments on push to `main`.
 ## License
 
 Private repository. All rights reserved.
+
+### Post production attribution
+
+New posts can carry optional `production` YAML frontmatter. It contains `work`
+entries (`harness`, optional `models`, `equipment`, `runtime`) and `editorial`
+entries (`role`: `draft` / `edit` / `publish`, `harness`, optional `models`).
+Models and equipment are arrays of plain strings. The content repository's
+`AGENTS.md` contains a complete example and authoring rules.
+
+The public article and admin preview render a shared “Behind this post” footer;
+RSS, syndication RSS, and all Dev.to export paths append the same attribution.
+Absent, empty, or malformed legacy metadata renders no footer. Admin raw saves
+and MCP inputs validate the structure. Blank form rows are allowed while editing
+and are hidden unless their harness is filled in.
+
+The admin post editor provides structured fields backed by the same MDX YAML.
+MCP `create_post` accepts `production`; `update_post` replaces it when supplied,
+preserves it when omitted, and clears it with `null`. Generation records the
+application's configured model in code and preserves existing attribution during
+regeneration; existing posts without metadata are not retrofitted. External agents
+must supply their own known model/hardware details. Never infer attribution from
+what a post discusses. New-post readiness reminders are advisory, not blockers.

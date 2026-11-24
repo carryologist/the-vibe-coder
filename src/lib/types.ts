@@ -1,3 +1,5 @@
+import type { Production } from "./production";
+
 /** A single changelog entry stored in post frontmatter. */
 export interface ChangelogEntry {
   date: string;
@@ -16,6 +18,7 @@ export interface PostMeta {
   published: boolean;
   type?: PostType;
   publishAt?: string;
+  production?: Production;
   changelog?: ChangelogEntry[];
   loomUrl?: string;
   devtoUrl?: string;
@@ -37,6 +40,7 @@ export interface Post {
   type: PostType;
   readingTime: string;
   content: string;
+  production?: Production;
   changelog?: ChangelogEntry[];
   loomUrl?: string;
   devtoUrl?: string;

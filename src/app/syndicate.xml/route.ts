@@ -1,3 +1,4 @@
+import { appendProductionMarkdown } from "@/lib/production";
 import { getAllPosts } from "@/lib/posts";
 import { mdxToFeedHtml } from "@/lib/rss-html";
 
@@ -39,7 +40,7 @@ export async function GET() {
     await Promise.all(
       posts.map(async (post) => {
         const url = `${siteUrl}/posts/${post.slug}`;
-        const html = await mdxToFeedHtml(post.content, siteUrl, {
+        const html = await mdxToFeedHtml(appendProductionMarkdown(post.content, post.production), siteUrl, {
           tablesAsImages: true,
           slug: post.slug,
         });

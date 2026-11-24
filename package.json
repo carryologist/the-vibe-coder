@@ -7,7 +7,8 @@
     "prebuild": "bash scripts/fetch-content.sh && npx tsx scripts/generate-search-index.ts && npx tsx scripts/generate-image-references.ts",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:production": "node --import tsx --test tests/production.test.tsx"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.95.2",
@@ -34,6 +35,7 @@
     "remark-gfm": "^4.0.1",
     "shiki": "^4.0.2",
     "unist-util-visit": "^5.1.0",
+    "yaml": "^2.9.1",
     "zod": "^3.25.76"
   },
   "devDependencies": {
@@ -44,6 +46,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.3",
     "tailwindcss": "^4",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   },
   "overrides": {

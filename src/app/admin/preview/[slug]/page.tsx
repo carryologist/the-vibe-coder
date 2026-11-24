@@ -1,3 +1,4 @@
+import { PostProduction } from "@/components/PostProduction";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { MDXRemote } from "next-mdx-remote/rsc";
@@ -141,6 +142,7 @@ export default async function PreviewPage({ params }: PreviewPageProps) {
             />
           </div>
         </AnimateIn>
+        <PostProduction production={post.production} />
       </article>
     </>
   );

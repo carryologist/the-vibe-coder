@@ -1,3 +1,5 @@
+import { productionSchema } from "@/lib/production";
+import { appendProductionMarkdown } from "@/lib/production";
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { z } from "zod";
 import matter from "gray-matter";
@@ -295,6 +297,7 @@ const handler = createMcpHandler(
           .describe(
             "ISO-8601 timestamp for scheduled publishing (e.g. 2026-06-01T05:00:00-07:00).",
           ),
+        production: productionSchema.optional().describe("Behind this post: actual project agents, models, equipment, and editorial tools. Never infer unknown details."),
         sources: z
           .array(z.string())
           .optional()
@@ -311,6 +314,7 @@ const handler = createMcpHandler(
         published,
         publishAt,
         sources,
+        production,
       }) => {
         mcpLog("create_post", "write", { slug, title, published });
         const safeSlug = sanitizeSlug(slug);
@@ -343,6 +347,7 @@ const handler = createMcpHandler(
           published,
           type,
         };
+        if (production) frontmatter.production = production;
         if (publishAt) frontmatter.publishAt = publishAt;
         if (sources && sources.length > 0) frontmatter.sources = sources;
 
@@ -393,6 +398,7 @@ const handler = createMcpHandler(
           .optional()
           .describe("Set or clear scheduled publish time."),
         syndicate: z.boolean().optional().describe("Set syndication flag."),
+        production: productionSchema.nullable().optional().describe("Replace attribution; omit to preserve; null to remove."),
         changelog_summary: z
           .string()
           .optional()
@@ -412,6 +418,7 @@ const handler = createMcpHandler(
         publishAt,
         syndicate,
         changelog_summary,
+        production,
       }) => {
         mcpLog("update_post", "write", { slug, fields: { title, date, published } });
         const safeSlug = sanitizeSlug(slug);
@@ -439,6 +446,9 @@ const handler = createMcpHandler(
         if (tags !== undefined) parsed.data.tags = tags;
         if (type !== undefined) parsed.data.type = type;
         if (syndicate !== undefined) parsed.data.syndicate = syndicate;
+
+        if (production === null) delete parsed.data.production;
+        else if (production !== undefined) parsed.data.production = production;
 
         // Handle publish state transitions
         if (published !== undefined) {
@@ -1059,7 +1069,7 @@ const handler = createMcpHandler(
           body: JSON.stringify({
             article: {
               title: meta.title,
-              body_markdown: content,
+              body_markdown: appendProductionMarkdown(content, meta.production),
               canonical_url: `https://vibescoder.dev/posts/${safeSlug}`,
               tags: (meta.tags || [])
                 .slice(0, 4)

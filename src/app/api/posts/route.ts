@@ -1,3 +1,4 @@
+import { productionSchema } from "@/lib/production";
 import { NextRequest, NextResponse } from "next/server";
 import matter from "gray-matter";
 import {
@@ -88,6 +89,11 @@ export async function POST(request: NextRequest) {
         { error: "slug and content are required" },
         { status: 400 }
       );
+    }
+
+    const attribution = matter(content).data.production;
+    if (attribution != null && !productionSchema.safeParse(attribution).success) {
+      return NextResponse.json({ error: "Invalid production metadata" }, { status: 400 });
     }
 
     const safeSlug = sanitizeSlug(slug);
@@ -211,6 +217,11 @@ export async function PUT(request: NextRequest) {
         { error: "slug and content are required" },
         { status: 400 }
       );
+    }
+
+    const attribution = matter(content).data.production;
+    if (attribution != null && !productionSchema.safeParse(attribution).success) {
+      return NextResponse.json({ error: "Invalid production metadata" }, { status: 400 });
     }
 
     const safeSlug = sanitizeSlug(slug);

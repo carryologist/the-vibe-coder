@@ -1,3 +1,4 @@
+import { appendProductionMarkdown } from "@/lib/production";
 import { getAllPosts } from "@/lib/posts";
 import { mdxToFeedHtml } from "@/lib/rss-html";
 
@@ -32,7 +33,7 @@ export async function GET() {
         // Render MDX -> HTML for `<content:encoded>` so importers
         // (Substack, Medium, Feedly, etc.) get real HTML, not raw
         // Markdown.
-        const html = await mdxToFeedHtml(post.content, siteUrl);
+        const html = await mdxToFeedHtml(appendProductionMarkdown(post.content, post.production), siteUrl);
 
         // Use <dc:creator> instead of RSS 2.0 <author>. RSS 2.0
         // <author> requires `email (Name)` format, and many importers

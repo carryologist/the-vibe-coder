@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductionEditor } from "@/components/admin/ProductionEditor";
 import { useState } from "react";
 import { DraftReadinessChecklist } from "@/components/admin/DraftReadinessChecklist";
 
@@ -38,6 +39,8 @@ export function PostPreview({
       <h2 className="font-mono text-xs uppercase tracking-widest text-primary">
         {`// ${isEditing ? "Updated Post" : "Draft Preview"}`}
       </h2>
+
+      <ProductionEditor mdx={mdx} onChange={onMdxChange} />
 
       <textarea
         value={mdx}

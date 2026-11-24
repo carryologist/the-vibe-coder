@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, use } from "react";
+import { ProductionEditor } from "@/components/admin/ProductionEditor";
 import Link from "next/link";
 import { setFrontmatterField } from "@/lib/frontmatter";
 import { DraftReadinessChecklist } from "@/components/admin/DraftReadinessChecklist";
@@ -147,6 +148,8 @@ export default function EditPostPage({ params }: EditPostPageProps) {
       <div className="mb-3">
         <DraftReadinessChecklist mdx={content} slug={slug} />
       </div>
+
+      <ProductionEditor mdx={content} onChange={setContent} />
 
       <textarea
         value={content}

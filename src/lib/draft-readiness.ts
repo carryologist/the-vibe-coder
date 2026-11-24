@@ -288,6 +288,14 @@ export function analyzeDraft(mdx: string, slug: string): DraftReadiness {
     }
   }
 
+  if (fm.ok && !fm.fields.has("production")) {
+    pushIssue(issues, {
+      id: "missing-production",
+      message: "For new posts, record agents, models, and equipment in Behind this post",
+      severity: "warning",
+    });
+  }
+
   const body = fm.body.trim();
   if (!body) {
     pushIssue(issues, {

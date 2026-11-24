@@ -1,3 +1,4 @@
+import { appendProductionMarkdown } from "@/lib/production";
 import { NextRequest, NextResponse } from "next/server";
 import matter from "gray-matter";
 import { readFile, updateFile } from "@/lib/github";
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({
         article: {
           title: meta.title,
-          body_markdown: content,
+          body_markdown: appendProductionMarkdown(content, meta.production),
           canonical_url: `https://vibescoder.dev/posts/${slug}`,
           // Dev.to tags: max 4, alphanumeric only, no hyphens.
           tags: (meta.tags || [])
