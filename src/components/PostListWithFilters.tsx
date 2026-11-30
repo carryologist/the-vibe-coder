@@ -1,18 +1,29 @@
 "use client";
 
-import { useState, useCallback, useMemo } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState, useCallback, useMemo, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { PostCard } from "@/components/PostCard";
 import { FilterBar, type ActiveFilter } from "@/components/FilterBar";
-import type { Post } from "@/lib/types";
+import type { PostCardData } from "@/lib/post-card-data";
 
 /* ── Types ─────────────────────────────────────────────────────────── */
 
 interface PostListWithFiltersProps {
-  posts: Post[];
+  posts: PostCardData[];
   allTags: string[];
 }
+
+// Subscribe to URL-only filter changes without opting the static list out of SSR.
+function subscribeToFilters(notify: () => void) {
+  window.addEventListener("popstate", notify);
+  window.addEventListener("post-filters-change", notify);
+  return () => {
+    window.removeEventListener("popstate", notify);
+    window.removeEventListener("post-filters-change", notify);
+  };
+}
+const readFilterUrl = () => window.location.search;
+const serverFilterUrl = () => "";
 
 /* ── Component ─────────────────────────────────────────────────────── */
 
@@ -20,19 +31,12 @@ export function PostListWithFilters({
   posts,
   allTags,
 }: PostListWithFiltersProps) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  /* Read initial state from URL */
-  const initialFilter = (searchParams.get("filter") ?? "*") as ActiveFilter;
-  const initialTag = searchParams.get("tag") ?? "*";
-  const initialSort =
-    searchParams.get("sort") === "oldest" ? "oldest" : "newest";
-
-  const [activeFilter, setActiveFilter] =
-    useState<ActiveFilter>(initialFilter);
-  const [activeTag, setActiveTag] = useState<string>(initialTag);
-  const [sortDir, setSortDir] = useState<"newest" | "oldest">(initialSort);
+  const search = useSyncExternalStore(subscribeToFilters, readFilterUrl, serverFilterUrl);
+  const searchParams = useMemo(() => new URLSearchParams(search), [search]);
+  const activeFilter = (searchParams.get("filter") ?? "*") as ActiveFilter;
+  const activeTag = searchParams.get("tag") ?? "*";
+  const sortDir = searchParams.get("sort") === "oldest" ? "oldest" : "newest";
+  const [visibleCount, setVisibleCount] = useState(24);
 
   /* Sync state → URL (shallow, no server re-fetch) */
   const syncUrl = useCallback(
@@ -42,14 +46,15 @@ export function PostListWithFilters({
       if (tag !== "*") params.set("tag", tag);
       if (sort !== "newest") params.set("sort", sort);
       const qs = params.toString();
-      router.replace(qs ? `?${qs}` : "/", { scroll: false });
+      window.history.replaceState(null, "", qs ? `?${qs}` : "/");
+      window.dispatchEvent(new Event("post-filters-change"));
+      setVisibleCount(24);
     },
-    [router],
+    [],
   );
 
   const handleFilterChange = useCallback(
     (filter: ActiveFilter) => {
-      setActiveFilter(filter);
       syncUrl(filter, activeTag, sortDir);
     },
     [activeTag, sortDir, syncUrl],
@@ -57,7 +62,6 @@ export function PostListWithFilters({
 
   const handleTagChange = useCallback(
     (tag: string) => {
-      setActiveTag(tag);
       syncUrl(activeFilter, tag, sortDir);
     },
     [activeFilter, sortDir, syncUrl],
@@ -65,7 +69,6 @@ export function PostListWithFilters({
 
   const handleSortChange = useCallback(
     (dir: "newest" | "oldest") => {
-      setSortDir(dir);
       syncUrl(activeFilter, activeTag, dir);
     },
     [activeFilter, activeTag, syncUrl],
@@ -100,9 +103,6 @@ export function PostListWithFilters({
 
   /* Reset handler */
   const handleReset = useCallback(() => {
-    setActiveFilter("*");
-    setActiveTag("*");
-    setSortDir("newest");
     syncUrl("*", "*", "newest");
   }, [syncUrl]);
 
@@ -134,7 +134,7 @@ export function PostListWithFilters({
       ) : (
         <div className="flex flex-col gap-6">
           <AnimatePresence mode="popLayout" initial={false}>
-            {filtered.map((post, i) => (
+            {filtered.slice(0, visibleCount).map((post, i) => (
               <motion.div
                 key={post.slug}
                 layout
@@ -158,6 +158,12 @@ export function PostListWithFilters({
               </motion.div>
             ))}
           </AnimatePresence>
+          {visibleCount < filtered.length && (
+            <button type="button" onClick={() => setVisibleCount((count) => count + 24)}
+              className="rounded-lg border border-outline-variant px-4 py-3 text-sm text-primary">
+              Show more posts ({filtered.length - visibleCount} remaining)
+            </button>
+          )}
         </div>
       )}
     </>

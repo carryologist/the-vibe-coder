@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Inter, Space_Grotesk, Fira_Code } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
 import { PageViewTracker } from "@/components/PageViewTracker";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -84,7 +83,6 @@ export default function RootLayout({
           {children}
         </main>
         <Footer />
-        <Analytics />
         <PageViewTracker />
       </body>
     </html>

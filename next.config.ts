@@ -26,6 +26,13 @@ const LINK_HEADER = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Public assets are served by the CDN. OG functions use small generated backgrounds.
+  outputFileTracingExcludes: {
+    "/*": ["./public/images/**/*", "./blog-drafts/**/*", "./docs/**/*"],
+  },
+  outputFileTracingIncludes: {
+    "/posts/*/opengraph-image": ["./content/og-backgrounds/*.jpg"],
+  },
   async headers() {
     return [
       {

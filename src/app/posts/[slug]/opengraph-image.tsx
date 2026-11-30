@@ -13,24 +13,6 @@ export async function generateStaticParams() {
   return posts.map((post) => ({ slug: post.slug }));
 }
 
-/**
- * Extract the first markdown/MDX image src from post content.
- * Matches ![alt](/images/...) patterns. Post bodies are AI-generated and
- * the result is passed to readFileSync, so only site-relative paths under
- * `/images/` with no traversal segment are accepted.
- */
-function extractFirstImage(content: string): string | null {
-  const match = content.match(/!\[[^\]]*\]\(([^)]+)\)/);
-  if (!match) return null;
-
-  // Drop any optional markdown title suffix: ![alt](/images/x.png "title").
-  const src = match[1].trim().split(/\s+/)[0];
-  if (!/^\/images\/[A-Za-z0-9._/-]+$/.test(src)) return null;
-  if (src.split("/").includes("..")) return null;
-
-  return src;
-}
-
 export default async function OgImage({
   params,
 }: {
@@ -62,27 +44,13 @@ export default async function OgImage({
     );
   }
 
-  const rawImage = extractFirstImage(post.content);
-
-  // Read image from local filesystem as a data URI instead of fetching
-  // from the live site, which may not have the image yet during build.
+  // Read a build-time thumbnail instead of tracing the entire public image tree.
   let firstImage: string | null = null;
-  if (rawImage) {
-    try {
-      const imgPath = path.join(process.cwd(), "public", rawImage);
-      const buf = fs.readFileSync(imgPath);
-      const ext = path.extname(rawImage).replace(".", "").toLowerCase();
-      const mime =
-        ext === "jpg" || ext === "jpeg"
-          ? "image/jpeg"
-          : ext === "svg"
-            ? "image/svg+xml"
-            : `image/${ext}`;
-      firstImage = `data:${mime};base64,${buf.toString("base64")}`;
-    } catch {
-      // Image file not found locally — skip background image gracefully
-      firstImage = null;
-    }
+  try {
+    const image = fs.readFileSync(path.join(process.cwd(), "content/og-backgrounds", `${slug}.jpg`));
+    firstImage = `data:image/jpeg;base64,${image.toString("base64")}`;
+  } catch {
+    // Posts without images use the normal branded background.
   }
   const formattedDate = new Intl.DateTimeFormat("en-US", {
     year: "numeric",

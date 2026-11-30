@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { getAllPosts, getAllTags } from "@/lib/posts";
 import { getCommentCounts } from "@/lib/discussions";
-import { getPostViewCounts } from "@/lib/analytics";
+import { getCachedPostViewCounts } from "@/lib/cached-analytics";
+import { postCardData } from "@/lib/post-card-data";
 import { AnimateIn } from "@/components/AnimateIn";
 import { PostListWithFilters } from "@/components/PostListWithFilters";
 
@@ -20,10 +21,10 @@ export default async function HomePage() {
     getCommentCounts(),
   ]);
 
-  const viewCounts = await getPostViewCounts(posts.map((p) => p.slug));
+  const viewCounts = await getCachedPostViewCounts(posts.map((p) => p.slug));
 
   const postsWithComments = posts.map((post) => ({
-    ...post,
+    ...postCardData(post),
     commentCount: commentCounts[post.slug] ?? 0,
     viewCount: viewCounts[post.slug] ?? 0,
   }));

@@ -141,3 +141,25 @@ application's configured model in code and preserves existing attribution during
 regeneration; existing posts without metadata are not retrofitted. External agents
 must supply their own known model/hardware details. Never infer attribution from
 what a post discusses. New-post readiness reminders are advisory, not blockers.
+
+### Public delivery and editorial updates
+
+The homepage caches public view counts for five minutes, sends only card metadata,
+and renders the first 24 cards with a client-side “Show more” control. Filter URLs
+use the browser history API without fetching a new server component payload.
+Authentication, revocation, and rate limits remain uncached.
+
+Authenticated draft listings and previews read current GitHub content. Listings
+compare blob SHAs with the deployment snapshot and fetch only changed files, with
+bounded concurrency. Draft-only edits therefore do not require a public build.
+The content repository owns automatic publication deployments; MCP publication
+operations no longer send an additional deploy hook. Scheduled publishing retains
+its explicit hook because commits using GitHub Actions' own token do not trigger
+other workflows. The manual MCP deploy tool remains available for recovery.
+
+The build losslessly recompresses PNG assets only when the result is smaller and
+prepares small JPEG backgrounds for social cards. Original image URLs and pixels
+are preserved. Runtime traces exclude the original public image tree; social-card
+functions include only the generated backgrounds. Full-text search remains lazy
+and CDN-served. The blog's own charts and popularity ranking provide analytics;
+the separate Vercel Web Analytics beacon has been removed.

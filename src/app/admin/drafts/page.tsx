@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getAllPostsAdmin } from "@/lib/posts";
+import { getAllPostsAdminLive } from "@/lib/admin-posts";
 import { DraftsList } from "@/components/admin/DraftsList";
 
 export const metadata: Metadata = {
@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default function DraftsPage() {
-  const allPosts = getAllPostsAdmin();
+export default async function DraftsPage() {
+  const allPosts = await getAllPostsAdminLive();
   const drafts = allPosts
     .filter((p) => !p.published)
     .map(({ slug, title, date, description, tags, publishAt }) => ({

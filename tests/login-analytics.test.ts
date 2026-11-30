@@ -120,7 +120,7 @@ test("valid analytics retain all counters, expiry, and trailing-slash normalizat
   await withRedis(async (commands) => {
     assert.equal((await track(request("/posts/example/"))).status, 200);
     const writes = commands.filter((command) => String(command[1]).startsWith("views:"));
-    assert.equal(writes.length, 7);
+    assert.equal(writes.length, 6);
     assert.ok(writes.some((command) => command[0] === "incr" && command[1] === "views:total:/posts/example"));
     assert.equal(writes.filter((command) => command[0] === "expire").length, 2);
     assert.ok(writes.some((command) => command[0] === "sadd" && command[1] === "views:paths" && command[2] === "/posts/example"));

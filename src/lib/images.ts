@@ -16,7 +16,7 @@ import {
   LooseImageFile,
   isImageFilename,
 } from "./image-types";
-import { getAllPostsAdmin } from "./posts";
+import { getAllPostsAdminLive } from "./admin-posts";
 
 const GITHUB_API = "https://api.github.com";
 const FETCH_TIMEOUT_MS = 15_000;
@@ -196,9 +196,9 @@ function entriesToImageFiles(
  * reason as loadStaticImageReferences: an empty index would mark every
  * post image as unreferenced.
  */
-function safePostIndex(): PostInfo[] | null {
+async function safePostIndex(): Promise<PostInfo[] | null> {
   try {
-    return getAllPostsAdmin().map((p) => ({
+    return (await getAllPostsAdminLive()).map((p) => ({
       slug: p.slug,
       title: p.title,
       published: p.published,
@@ -331,7 +331,7 @@ export async function getImageDirectory(
     if (!exists) return null;
   }
 
-  const posts = safePostIndex();
+  const posts = await safePostIndex();
   const staticRefs = loadStaticImageReferences();
   const orphanDetectionAvailable = posts !== null && staticRefs !== null;
   const files = entriesToImageFiles(slug, entries);
