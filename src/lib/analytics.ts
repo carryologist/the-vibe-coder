@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { Redis } from "@upstash/redis";
 
 function getRedis() {
@@ -25,6 +26,7 @@ export async function getPostViewCounts(
     );
     return Object.fromEntries(slugs.map((slug, i) => [slug, results[i] || 0]));
   } catch (error) {
+    unstable_rethrow(error);
     console.error("Post view counts unavailable:", error);
     // Analytics must not take down the public homepage.
     return {};
