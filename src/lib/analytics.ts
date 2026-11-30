@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { Redis } from "@upstash/redis";
 
 function getRedis() {
@@ -18,16 +19,48 @@ export async function getPostViewCounts(
   const redis = getRedis();
   if (!redis || slugs.length === 0) return {};
 
-  const keys = slugs.map((s) => `views:total:/posts/${s}`);
-  const pipeline = redis.pipeline();
-  for (const key of keys) {
-    pipeline.get(key);
+  try {
+    // MGET is one billed command, unlike a pipeline of individual GETs.
+    const results = await redis.mget<number[]>(
+      ...slugs.map((slug) => `views:total:/posts/${slug}`),
+    );
+    return Object.fromEntries(slugs.map((slug, i) => [slug, results[i] || 0]));
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("Post view counts unavailable:", error);
+    // Analytics must not take down the public homepage.
+    return {};
   }
-  const results = await pipeline.exec();
+}
 
-  const counts: Record<string, number> = {};
-  for (let i = 0; i < slugs.length; i++) {
-    counts[slugs[i]] = (results[i] as number) || 0;
+/** Shared admin/MCP summary, using at most three billed read commands. */
+export async function getAnalyticsSummary(
+  redis: Redis,
+  tz: string,
+  now = new Date(),
+) {
+  let today: string;
+  try {
+    today = now.toLocaleDateString("en-CA", { timeZone: tz });
+  } catch {
+    today = now.toISOString().split("T")[0];
   }
-  return counts;
+  const end = new Date(today + "T12:00:00Z");
+  const dates = Array.from({ length: 30 }, (_, i) => {
+    const day = new Date(end);
+    day.setUTCDate(day.getUTCDate() - (29 - i));
+    return day.toISOString().split("T")[0];
+  });
+  const results = await redis.mget<number[]>(...dates.map((date) => `views:${date}:total`));
+  const days = dates.map((date, i) => ({ date, views: results[i] || 0 }));
+  const paths = await redis.smembers<string[]>("views:paths");
+  const counts = paths.length
+    ? await redis.mget<number[]>(...paths.map((path) => `views:${today}:${path}`))
+    : [];
+  const topPages = paths
+    .map((path, i) => ({ path, views: counts[i] || 0 }))
+    .filter((page) => page.views > 0)
+    .sort((a, b) => b.views - a.views)
+    .slice(0, 10);
+  return { totalViews: days.reduce((sum, day) => sum + day.views, 0), days, topPages };
 }

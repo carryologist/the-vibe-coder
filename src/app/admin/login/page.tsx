@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { loginErrorMessage } from "@/lib/login-error";
 import { useState } from "react";
 
 export default function AdminLoginPage() {
@@ -25,13 +26,9 @@ export default function AdminLoginPage() {
         // session cookie and avoids stale RSC cache from soft nav.
         window.location.href = "/admin";
         return;
-      } else if (res.status === 429) {
-        // Rate-limited. Surface the server's message verbatim so the
-        // user knows to wait rather than keep retrying.
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(body.error ?? "Too many attempts. Try again later.");
       } else {
-        setError("Invalid password");
+        const body = await res.json().catch(() => ({}));
+        setError(loginErrorMessage(res.status, body ?? {}));
       }
     } catch {
       setError("Something went wrong");
