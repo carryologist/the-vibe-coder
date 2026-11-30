@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:production": "node --import tsx --test tests/production.test.tsx"
+    "test:production": "node --import tsx --test tests/production.test.tsx",
+    "test:login-analytics": "node --import tsx --test tests/login-analytics.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.95.2",

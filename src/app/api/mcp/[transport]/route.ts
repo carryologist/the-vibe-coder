@@ -1,3 +1,4 @@
+import { getAnalyticsSummary } from "@/lib/analytics";
 import { productionSchema } from "@/lib/production";
 import { appendProductionMarkdown } from "@/lib/production";
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
@@ -98,14 +99,6 @@ function getRedis() {
   const token = process.env.KV_REST_API_TOKEN;
   if (!url || !token) return null;
   return new Redis({ url, token });
-}
-
-function todayInTz(tz: string): string {
-  try {
-    return new Date().toLocaleDateString("en-CA", { timeZone: tz });
-  } catch {
-    return new Date().toISOString().split("T")[0];
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -918,54 +911,14 @@ const handler = createMcpHandler(
           };
         }
 
-        const todayStr = todayInTz(tz);
-        const days: { date: string; views: number }[] = [];
-        const pipeline = redis.pipeline();
-        const dates: string[] = [];
-
-        const todayDate = new Date(todayStr + "T12:00:00Z");
-        for (let i = 29; i >= 0; i--) {
-          const d = new Date(todayDate);
-          d.setUTCDate(d.getUTCDate() - i);
-          const dateStr = d.toISOString().split("T")[0];
-          dates.push(dateStr);
-          pipeline.get(`views:${dateStr}:total`);
-        }
-
-        const results = await pipeline.exec();
-        for (let i = 0; i < dates.length; i++) {
-          days.push({
-            date: dates[i],
-            views: (results[i] as number) || 0,
-          });
-        }
-
-        const allPaths = (await redis.smembers("views:paths")) as string[];
-        let topPages: { path: string; views: number }[] = [];
-        if (allPaths.length > 0) {
-          const pathPipeline = redis.pipeline();
-          for (const p of allPaths) {
-            pathPipeline.get(`views:${todayStr}:${p}`);
-          }
-          const pathResults = await pathPipeline.exec();
-          topPages = allPaths
-            .map((p, i) => ({
-              path: p,
-              views: (pathResults[i] as number) || 0,
-            }))
-            .filter((p) => p.views > 0)
-            .sort((a, b) => b.views - a.views)
-            .slice(0, 10);
-        }
-
-        const totalViews = days.reduce((sum, d) => sum + d.views, 0);
+        const summary = await getAnalyticsSummary(redis, tz);
 
         return {
           content: [
             {
               type: "text" as const,
               text: JSON.stringify(
-                { totalViews, days, topPages },
+                summary,
                 null,
                 2,
               ),

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isSameOrigin } from "@/lib/origin";
 import { Redis } from "@upstash/redis";
 import { rateLimit, rateLimitKey } from "@/lib/rate-limit";
 
@@ -16,7 +17,7 @@ function getRedis() {
 // Why allowlist: every unique `cleanPath` value previously created a
 // new Redis key (`views:total:${cleanPath}`), so an attacker could mint
 // arbitrary keys to fill the KV store. With the allowlist, an attacker
-// is limited to known site paths, which is bounded by the post count.
+// is limited to the path shapes below; this does not verify that a post exists.
 const ALLOWED_PATHS: RegExp[] = [
   /^\/$/, // homepage
   /^\/about\/?$/,
@@ -44,19 +45,6 @@ const DATED_KEY_TTL_SECONDS = 400 * 24 * 60 * 60;
 
 export async function POST(request: NextRequest) {
   try {
-    // Rate limit first so a probe that fails the path allowlist still
-    // counts against the attacker's quota.
-    const rl = await rateLimit(
-      rateLimitKey("analytics", request),
-      ANALYTICS_LIMIT,
-      ANALYTICS_WINDOW_SECONDS
-    );
-    if (!rl.ok) {
-      // Silently succeed — don't reveal that we rate-limited the
-      // probe. Same shape as every other rejection in this handler.
-      return NextResponse.json({ ok: true });
-    }
-
     const redis = getRedis();
     if (!redis) {
       return NextResponse.json({ ok: true });
@@ -68,6 +56,20 @@ export async function POST(request: NextRequest) {
     }
 
     if (!isAllowedPath(path)) {
+      return NextResponse.json({ ok: true });
+    }
+
+    if (!isSameOrigin(request)) return NextResponse.json({ ok: true });
+
+    // Reject invalid traffic before spending shared Redis quota.
+    const rl = await rateLimit(
+      rateLimitKey("analytics", request),
+      ANALYTICS_LIMIT,
+      ANALYTICS_WINDOW_SECONDS
+    );
+    if (!rl.ok || rl.degraded) {
+      // Silently succeed — don't reveal that we rate-limited the
+      // probe. Same shape as every other rejection in this handler.
       return NextResponse.json({ ok: true });
     }
 
@@ -83,9 +85,8 @@ export async function POST(request: NextRequest) {
     //
     // The dated keys carry a TTL so history does not accumulate in
     // Redis forever; the lifetime-total keys are deliberately
-    // permanent. The two sets stay bounded on their own: `views:dates`
-    // gains one member per day, and `views:paths` is bounded by the
-    // path allowlist above.
+    // permanent. `views:dates` gains one member per day, and
+    // `views:paths` contains accepted paths.
     const pipeline = redis.pipeline();
     pipeline.incr(`views:${today}:total`);
     pipeline.expire(`views:${today}:total`, DATED_KEY_TTL_SECONDS);
