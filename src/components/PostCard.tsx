@@ -3,10 +3,10 @@ import { format, parseISO } from "date-fns";
 import { TagBadge } from "@/components/TagBadge";
 import { AdminCardControlsIsland } from "@/components/admin/AdminCardControlsIsland";
 import { smartQuotes } from "@/lib/typography";
-import type { Post } from "@/lib/types";
+import type { PostCardData } from "@/lib/post-card-data";
 
 interface PostCardProps {
-  post: Post;
+  post: PostCardData;
 }
 
 export function PostCard({ post }: PostCardProps) {
@@ -17,6 +17,7 @@ export function PostCard({ post }: PostCardProps) {
       {/* Full-card link — sits behind everything. */}
       <Link
         href={`/posts/${slug}`}
+        prefetch={false}
         className="absolute inset-0 z-0"
         aria-label={title}
       />

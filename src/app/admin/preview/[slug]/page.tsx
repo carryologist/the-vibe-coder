@@ -6,7 +6,7 @@ import rehypePrettyCode from "rehype-pretty-code";
 import remarkGfm from "remark-gfm";
 import { remarkSmartQuotes } from "@/lib/remark-smart-quotes";
 import { smartQuotes } from "@/lib/typography";
-import { getPostBySlugAdmin } from "@/lib/posts";
+import { getPostBySlugAdminLive } from "@/lib/admin-posts";
 import { MDXComponents } from "@/components/MDXComponents";
 import { ReadingProgress } from "@/components/ReadingProgress";
 import { AnimateIn } from "@/components/AnimateIn";
@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
 
 export default async function PreviewPage({ params }: PreviewPageProps) {
   const { slug } = await params;
-  const post = getPostBySlugAdmin(slug);
+  const post = await getPostBySlugAdminLive(slug);
   if (!post) notFound();
 
   const formattedDate = new Intl.DateTimeFormat("en-US", {

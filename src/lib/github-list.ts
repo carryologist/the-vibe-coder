@@ -28,6 +28,7 @@ export interface GitHubEntry {
   path: string;
   type: "file" | "dir";
   size: number;
+  sha: string;
 }
 
 /**
@@ -51,11 +52,12 @@ export async function listDirectory(
   if (!Array.isArray(data)) return null;
 
   return data.map(
-    (entry: { name: string; path: string; type: string; size: number }) => ({
+    (entry: { name: string; path: string; type: string; size: number; sha: string }) => ({
       name: entry.name,
       path: entry.path,
       type: entry.type as "file" | "dir",
       size: entry.size,
+      sha: entry.sha,
     }),
   );
 }

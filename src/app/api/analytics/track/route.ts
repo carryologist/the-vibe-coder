@@ -85,8 +85,7 @@ export async function POST(request: NextRequest) {
     //
     // The dated keys carry a TTL so history does not accumulate in
     // Redis forever; the lifetime-total keys are deliberately
-    // permanent. `views:dates` gains one member per day, and
-    // `views:paths` contains accepted paths.
+    // permanent. `views:paths` contains accepted paths.
     const pipeline = redis.pipeline();
     pipeline.incr(`views:${today}:total`);
     pipeline.expire(`views:${today}:total`, DATED_KEY_TTL_SECONDS);
@@ -94,8 +93,6 @@ export async function POST(request: NextRequest) {
     pipeline.expire(`views:${today}:${cleanPath}`, DATED_KEY_TTL_SECONDS);
     pipeline.incr(`views:total:${cleanPath}`);
 
-    // Also maintain a set of all dates that have data.
-    pipeline.sadd("views:dates", today);
     // And a set of all paths seen.
     pipeline.sadd("views:paths", cleanPath);
 

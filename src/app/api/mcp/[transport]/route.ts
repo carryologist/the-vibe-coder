@@ -578,8 +578,8 @@ const handler = createMcpHandler(
           { expectedSha: current.sha },
         );
 
-        // Trigger deploy
-        const deployResult = await triggerDeploy();
+        // The content repository workflow owns publication deployments.
+        const deployResult = { managedBy: "content-workflow" };
 
         return {
           content: [
@@ -636,7 +636,7 @@ const handler = createMcpHandler(
           { expectedSha: current.sha },
         );
 
-        const deployResult = await triggerDeploy();
+        const deployResult = { managedBy: "content-workflow" };
 
         return {
           content: [
@@ -935,7 +935,7 @@ const handler = createMcpHandler(
     server.tool(
       "trigger_deploy",
       "Trigger a Vercel deployment by hitting the deploy hook. " +
-        "Use after making content changes that need to go live.",
+        "Only use to force a rebuild; published content changes deploy automatically.",
       {},
       async () => {
         mcpLog("trigger_deploy", "action");

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getAllPostsAdmin } from "@/lib/posts";
+import { getAllPostsAdminLive } from "@/lib/admin-posts";
 import SyndicationDashboard from "@/components/admin/SyndicationDashboard";
 
 export const metadata: Metadata = {
@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default function SyndicationPage() {
-  const posts = getAllPostsAdmin().map(
+export default async function SyndicationPage() {
+  const posts = (await getAllPostsAdminLive()).map(
     ({ slug, title, date, published, devtoUrl, tags }) => ({
       slug,
       title,

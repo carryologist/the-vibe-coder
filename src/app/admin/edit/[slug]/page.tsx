@@ -117,7 +117,7 @@ export default function EditPostPage({ params }: EditPostPageProps) {
         <div className="flex items-center gap-3">
           {saved && (
             <span className="font-mono text-[11px] text-primary">
-              ✓ Saved — deploying...
+              ✓ Saved
             </span>
           )}
           {isDraft && (
@@ -134,7 +134,7 @@ export default function EditPostPage({ params }: EditPostPageProps) {
             disabled={saving || publishing}
             className="rounded-lg bg-primary px-4 py-2 font-mono text-xs font-medium text-bg transition-opacity hover:opacity-90 disabled:opacity-50"
           >
-            {saving ? "Saving..." : "Save & Deploy"}
+            {saving ? "Saving..." : isDraft ? "Save Draft" : "Save & Deploy"}
           </button>
         </div>
       </div>
