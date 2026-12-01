@@ -4,6 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { formatDate } from "@/lib/format-date";
 import { setFrontmatterField } from "@/lib/frontmatter";
+import {
+  defaultPacificSchedule,
+  pacificPickerValue,
+  pacificPublishAt,
+  pacificScheduleDisplay,
+} from "@/lib/pacific-schedule";
 
 interface Draft {
   slug: string;
@@ -22,17 +28,12 @@ function relativeTime(dateStr: string): string {
   const target = new Date(dateStr);
   const now = new Date();
 
-  // Compare calendar dates in the viewer's local timezone, not raw
-  // elapsed milliseconds. A publishAt of "tomorrow 4am" is only ~8
-  // hours away in the evening, which used to round to "today" even
-  // though the calendar day (in the browser's local timezone) hasn't
-  // changed yet. Zeroing both dates to local midnight and diffing
-  // whole days fixes that.
-  const startOfDay = (d: Date) =>
-    new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const diffDays = Math.round(
-    (startOfDay(target) - startOfDay(now)) / (1000 * 60 * 60 * 24),
-  );
+  if (!Number.isFinite(target.getTime())) return "unknown date";
+
+  // Compare calendar days in the same timezone as the schedule picker.
+  const dayNumber = (date: Date) =>
+    Date.parse(`${pacificPickerValue(date).slice(0, 10)}T00:00:00Z`) / 86_400_000;
+  const diffDays = dayNumber(target) - dayNumber(now);
 
   if (diffDays === 0) return "today";
   if (diffDays === 1) return "tomorrow";
@@ -49,6 +50,7 @@ export function DraftsList({ drafts }: DraftsListProps) {
   const [error, setError] = useState("");
   const [schedulingSlug, setSchedulingSlug] = useState<string | null>(null);
   const [scheduleDate, setScheduleDate] = useState("");
+  const [minScheduleDate, setMinScheduleDate] = useState("");
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [localSchedules, setLocalSchedules] = useState<Record<string, string | null>>({});
 
@@ -90,14 +92,19 @@ export function DraftsList({ drafts }: DraftsListProps) {
     }
   }
 
-  async function handleSchedule(slug: string) {
+  async function handleSchedule(slug: string, now: Date) {
     if (!scheduleDate) return;
     setSavingSchedule(true);
     setError("");
 
     try {
-      // scheduleDate is now a datetime-local value (YYYY-MM-DDTHH:MM)
-      const publishAt = `${scheduleDate}:00-04:00`;
+      const publishAt = pacificPublishAt(scheduleDate);
+      if (!publishAt) {
+        throw new Error("Choose a valid date and time in Pacific Time. Some times are skipped when daylight saving time begins.");
+      }
+      if (Date.parse(publishAt) <= now.getTime()) {
+        throw new Error("Choose a future date and time in Pacific Time.");
+      }
 
       const getRes = await fetch(`/api/posts?slug=${slug}`);
       if (!getRes.ok) throw new Error("Failed to load post");
@@ -262,7 +269,7 @@ export function DraftsList({ drafts }: DraftsListProps) {
 
                     {isScheduled && effectivePublishAt && (
                       <span className="font-mono text-[11px] text-secondary">
-                        publishes {formatDate(effectivePublishAt)}{" "}
+                        publishes {formatDate(effectivePublishAt, pacificScheduleDisplay)}{" "}
                         <span className="text-outline">
                           ({relativeTime(effectivePublishAt)})
                         </span>
@@ -275,15 +282,18 @@ export function DraftsList({ drafts }: DraftsListProps) {
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {schedulingSlug === slug ? (
                     <div className="flex items-center gap-2">
-                      <input
-                        type="datetime-local"
-                        value={scheduleDate}
-                        onChange={(e) => setScheduleDate(e.target.value)}
-                        min={new Date().toISOString().slice(0, 16)}
-                        className="rounded-lg border border-outline-variant bg-bg px-2 py-1 font-mono text-[11px] text-on-surface outline-none focus:border-primary/50"
-                      />
+                      <label className="flex flex-col gap-1 font-mono text-[11px] text-on-surface-variant">
+                        Pacific Time
+                        <input
+                          type="datetime-local"
+                          value={scheduleDate}
+                          onChange={(e) => setScheduleDate(e.target.value)}
+                          min={minScheduleDate}
+                          className="rounded-lg border border-outline-variant bg-bg px-2 py-1 font-mono text-[11px] text-on-surface outline-none focus:border-primary/50"
+                        />
+                      </label>
                       <button
-                        onClick={() => handleSchedule(slug)}
+                        onClick={() => handleSchedule(slug, new Date())}
                         disabled={!scheduleDate || savingSchedule}
                         className="rounded-lg border border-secondary bg-secondary/10 px-2 py-1.5 font-mono text-[11px] font-medium text-secondary transition-all hover:bg-secondary/20 disabled:opacity-50"
                       >
@@ -313,11 +323,9 @@ export function DraftsList({ drafts }: DraftsListProps) {
                         <button
                           onClick={() => {
                             setSchedulingSlug(slug);
-                            // Default to tomorrow at 9 AM
-                            const tomorrow = new Date();
-                            tomorrow.setDate(tomorrow.getDate() + 1);
-                            const d = tomorrow.toISOString().split("T")[0];
-                            setScheduleDate(`${d}T09:00`);
+                            const now = new Date();
+                            setMinScheduleDate(pacificPickerValue(now));
+                            setScheduleDate(defaultPacificSchedule(now));
                           }}
                           className="rounded-lg border border-outline-variant/20 px-3 py-1.5 font-mono text-[11px] text-on-surface-variant transition-colors hover:border-secondary/30 hover:text-secondary"
                         >
