@@ -1,4 +1,4 @@
-import matter from "gray-matter";
+import matter from "./safe-matter";
 import { productionSchema, type Production } from "./production";
 
 /** Model output cannot author provenance. Preserve it from the original file. */

@@ -1,9 +1,10 @@
+import { validateMcpRequest } from "@/lib/mcp-input";
 import { getAnalyticsSummary } from "@/lib/analytics";
 import { productionSchema } from "@/lib/production";
 import { appendProductionMarkdown } from "@/lib/production";
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { z } from "zod";
-import matter from "gray-matter";
+import matter from "@/lib/safe-matter";
 import { Redis } from "@upstash/redis";
 import {
   commitFile,
@@ -104,18 +105,29 @@ function getRedis() {
 // ---------------------------------------------------------------------------
 // MCP Handler — 16 tools
 // ---------------------------------------------------------------------------
+// mcp-handler forwards SDK options into each McpServer. Keep the structural
+// options object so the SDK's element limit is passed through as well.
+const MCP_OPTIONS = {
+  serverInfo: { name: "vibescoder", version: "1.0.0" },
+  maxToolInputElements: 10_000,
+  maxSubscriptions: 0,
+  verboseLogs: false,
+  telemetry: false as const,
+};
+
 const handler = createMcpHandler(
   (server) => {
     // =======================================================================
     // CATEGORY 1: Content Management
     // =======================================================================
 
-    server.tool(
+    server.registerTool(
       "list_posts",
-      "List all blog posts with frontmatter metadata. " +
+      {
+        description: "List all blog posts with frontmatter metadata. " +
         "Returns slug, title, date, tags, published status, type, and description. " +
         "Supports optional filters by status (published/draft/scheduled), tag, and date range.",
-      {
+        inputSchema: z.object({
         status: z
           .enum(["all", "published", "draft", "scheduled"])
           .default("all")
@@ -139,6 +151,7 @@ const handler = createMcpHandler(
           .max(200)
           .default(50)
           .describe("Max posts to return (1-200, default 50)."),
+      }),
       },
       async ({ status, tag, since, limit }) => {
         mcpLog("list_posts", "read", { status, tag, since, limit });
@@ -210,17 +223,19 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
-    server.tool(
+    server.registerTool(
       "get_post",
-      "Get the full MDX content and frontmatter for a single post by slug.",
       {
+        description: "Get the full MDX content and frontmatter for a single post by slug.",
+        inputSchema: z.object({
         slug: z
           .string()
           .min(1)
           .describe("Post slug (filename without .mdx extension)."),
+      }),
       },
       async ({ slug }) => {
         mcpLog("get_post", "read", { slug });
@@ -251,14 +266,15 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
-    server.tool(
+    server.registerTool(
       "create_post",
-      "Create a new MDX blog post in the content repo. " +
-        "Sets published: false by default. Commits via GitHub API.",
       {
+        description: "Create a new MDX blog post in the content repo. " +
+        "Sets published: false by default. Commits via GitHub API.",
+        inputSchema: z.object({
         slug: z
           .string()
           .min(1)
@@ -295,6 +311,7 @@ const handler = createMcpHandler(
           .array(z.string())
           .optional()
           .describe("Blog-drafts fodder filenames that fed this post."),
+      }),
       },
       async ({
         slug,
@@ -366,14 +383,15 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
-    server.tool(
+    server.registerTool(
       "update_post",
-      "Update an existing post's frontmatter and/or body content. " +
-        "Only provided fields are changed. Commits via GitHub API.",
       {
+        description: "Update an existing post's frontmatter and/or body content. " +
+        "Only provided fields are changed. Commits via GitHub API.",
+        inputSchema: z.object({
         slug: z.string().min(1).describe("Post slug to update."),
         title: z.string().optional().describe("New title."),
         date: z.string().optional().describe("New date (YYYY-MM-DD)."),
@@ -398,6 +416,7 @@ const handler = createMcpHandler(
           .describe(
             "If provided, adds a changelog entry with today's date and this summary.",
           ),
+      }),
       },
       async ({
         slug,
@@ -498,15 +517,16 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
-    server.tool(
+    server.registerTool(
       "publish_post",
-      "Publish a draft post (flip published: false → true). " +
+      {
+        description: "Publish a draft post (flip published: false → true). " +
         "Optionally set a publishAt time for scheduled publishing instead. " +
         "Triggers a Vercel deploy after publishing.",
-      {
+        inputSchema: z.object({
         slug: z.string().min(1).describe("Post slug to publish."),
         publishAt: z
           .string()
@@ -514,6 +534,7 @@ const handler = createMcpHandler(
           .describe(
             "If provided, schedule for this time (ISO-8601) instead of publishing immediately.",
           ),
+      }),
       },
       async ({ slug, publishAt }) => {
         mcpLog("publish_post", "write", { slug, publishAt });
@@ -599,14 +620,16 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
-    server.tool(
+    server.registerTool(
       "unpublish_post",
-      "Unpublish a post (flip published: true → false). Triggers a Vercel deploy.",
       {
+        description: "Unpublish a post (flip published: true → false). Triggers a Vercel deploy.",
+        inputSchema: z.object({
         slug: z.string().min(1).describe("Post slug to unpublish."),
+      }),
       },
       async ({ slug }) => {
         mcpLog("unpublish_post", "write", { slug });
@@ -656,15 +679,17 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
-    server.tool(
+    server.registerTool(
       "delete_post",
-      "Delete a post from the content repo. This is permanent — the post " +
-        "file is removed from GitHub. The Git history still retains it.",
       {
+        description: "Delete a post from the content repo. This is permanent — the post " +
+        "file is removed from GitHub. The Git history still retains it.",
+        inputSchema: z.object({
         slug: z.string().min(1).describe("Post slug to delete."),
+      }),
       },
       async ({ slug }) => {
         mcpLog("delete_post", "write", { slug });
@@ -688,18 +713,20 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
     // =======================================================================
     // CATEGORY 2: Blog Fodder & Editorial
     // =======================================================================
 
-    server.tool(
+    server.registerTool(
       "list_fodder",
-      "List all blog-drafts/ fodder files (active and archived) with their " +
+      {
+        description: "List all blog-drafts/ fodder files (active and archived) with their " +
         "consumption status — which posts reference each fodder file in their sources field.",
-      {},
+        inputSchema: z.object({}),
+      },
       async () => {
         mcpLog("list_fodder", "read");
 
@@ -768,19 +795,21 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
-    server.tool(
+    server.registerTool(
       "get_fodder",
-      "Read the full content of a blog fodder file from blog-drafts/.",
       {
+        description: "Read the full content of a blog fodder file from blog-drafts/.",
+        inputSchema: z.object({
         filename: z
           .string()
           .min(1)
           .describe(
             "Fodder filename (e.g. 'blog-fodder-topic-date.md'). Looked up in blog-drafts/ first, then blog-drafts/archived/.",
           ),
+      }),
       },
       async ({ filename }) => {
         mcpLog("get_fodder", "read", { filename });
@@ -820,13 +849,15 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
-    server.tool(
+    server.registerTool(
       "get_todo",
-      "Read the current content/TODO.md editorial calendar and task list.",
-      {},
+      {
+        description: "Read the current content/TODO.md editorial calendar and task list.",
+        inputSchema: z.object({}),
+      },
       async () => {
         mcpLog("get_todo", "read");
         const raw = await readFile("content/TODO.md");
@@ -849,18 +880,20 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
-    server.tool(
+    server.registerTool(
       "update_todo",
-      "Update the content/TODO.md file. Replaces the entire file content. " +
-        "Read it first with get_todo, make changes, then write back.",
       {
+        description: "Update the content/TODO.md file. Replaces the entire file content. " +
+        "Read it first with get_todo, make changes, then write back.",
+        inputSchema: z.object({
         content: z
           .string()
           .min(1)
           .describe("Full replacement content for TODO.md."),
+      }),
       },
       async ({ content }) => {
         mcpLog("update_todo", "write");
@@ -877,21 +910,23 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
     // =======================================================================
     // CATEGORY 3: Analytics
     // =======================================================================
 
-    server.tool(
+    server.registerTool(
       "analytics_summary",
-      "Get a 30-day analytics summary: daily view counts, total views, and today's top 10 pages.",
       {
+        description: "Get a 30-day analytics summary: daily view counts, total views, and today's top 10 pages.",
+        inputSchema: z.object({
         tz: z
           .string()
           .default("America/Los_Angeles")
           .describe("IANA timezone for date calculation (default: America/Los_Angeles)."),
+      }),
       },
       async ({ tz }) => {
         mcpLog("analytics_summary", "read", { tz });
@@ -925,18 +960,20 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
     // =======================================================================
     // CATEGORY 4: Deployment & Syndication
     // =======================================================================
 
-    server.tool(
+    server.registerTool(
       "trigger_deploy",
-      "Trigger a Vercel deployment by hitting the deploy hook. " +
+      {
+        description: "Trigger a Vercel deployment by hitting the deploy hook. " +
         "Only use to force a rebuild; published content changes deploy automatically.",
-      {},
+        inputSchema: z.object({}),
+      },
       async () => {
         mcpLog("trigger_deploy", "action");
         const result = await triggerDeploy();
@@ -949,18 +986,20 @@ const handler = createMcpHandler(
           ],
           ...(result.error ? { isError: true } : {}),
         };
-      },
+      }
     );
 
-    server.tool(
+    server.registerTool(
       "syndicate_post",
-      "Cross-post a published post to Dev.to. Returns the Dev.to URL. " +
-        "Updates the post frontmatter with the devtoUrl.",
       {
+        description: "Cross-post a published post to Dev.to. Returns the Dev.to URL. " +
+        "Updates the post frontmatter with the devtoUrl.",
+        inputSchema: z.object({
         slug: z
           .string()
           .min(1)
           .describe("Slug of the published post to syndicate."),
+      }),
       },
       async ({ slug }) => {
         mcpLog("syndicate_post", "action", { slug });
@@ -1088,18 +1127,20 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
     // =======================================================================
     // CATEGORY 5: Diagnostics
     // =======================================================================
 
-    server.tool(
+    server.registerTool(
       "site_health",
-      "Check the health of vibescoder.dev by fetching key endpoints and " +
+      {
+        description: "Check the health of vibescoder.dev by fetching key endpoints and " +
         "reporting HTTP status codes and response times.",
-      {},
+        inputSchema: z.object({}),
+      },
       async () => {
         mcpLog("site_health", "read");
         const baseUrl = process.env.APP_BASE_URL || "https://vibescoder.dev";
@@ -1154,13 +1195,15 @@ const handler = createMcpHandler(
             },
           ],
         };
-      },
+      }
     );
 
-    server.tool(
+    server.registerTool(
       "get_settings",
-      "Read settings.json from the content repo (contains AI writing style config).",
-      {},
+      {
+        description: "Read settings.json from the content repo (contains AI writing style config).",
+        inputSchema: z.object({}),
+      },
       async () => {
         mcpLog("get_settings", "read");
         const raw = await readFile("content/settings.json");
@@ -1202,25 +1245,20 @@ const handler = createMcpHandler(
             isError: true,
           };
         }
-      },
+      }
     );
   },
-  {
-    serverInfo: { name: "vibescoder", version: "1.0.0" },
-  },
-  {
-    basePath: "/api/mcp",
-    verboseLogs: false,
-    maxDuration: 300,
-    disableSse: true,
-  },
+  MCP_OPTIONS,
 );
 
 // ---------------------------------------------------------------------------
 // Auth wrapper
 // ---------------------------------------------------------------------------
 const authed = withMcpAuth(
-  handler,
+  async (req) => {
+    const invalid = await validateMcpRequest(req);
+    return invalid ?? handler(req);
+  },
   async (_req, bearerToken) => {
     if (!isValidApiToken(bearerToken ?? null)) return undefined;
     return {

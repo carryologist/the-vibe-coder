@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import matter from "gray-matter";
+import matter from "../src/lib/safe-matter";
 import { appendProductionMarkdown, productionRows, productionSchema } from "../src/lib/production";
 import { recordGeneration } from "../src/lib/production-generation";
 import { PostProduction } from "../src/components/PostProduction";

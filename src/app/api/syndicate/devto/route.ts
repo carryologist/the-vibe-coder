@@ -1,6 +1,6 @@
 import { appendProductionMarkdown } from "@/lib/production";
 import { NextRequest, NextResponse } from "next/server";
-import matter from "gray-matter";
+import matter from "@/lib/safe-matter";
 import { readFile, updateFile } from "@/lib/github";
 import { sanitizeSlug } from "@/lib/slug";
 import { requireAdmin } from "@/lib/require-admin";
