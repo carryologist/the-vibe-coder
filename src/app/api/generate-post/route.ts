@@ -2,7 +2,7 @@ import { recordGeneration } from "@/lib/production-generation";
 import { NextRequest, NextResponse } from "next/server";
 import { BLOG_GENERATION_MODEL, generateBlogPost } from "@/lib/claude";
 import { getSettings, DEFAULT_STYLE_PROMPT } from "@/lib/settings";
-import matter from "gray-matter";
+import matter from "@/lib/safe-matter";
 import { requireAdmin } from "@/lib/require-admin";
 
 export const maxDuration = 120;
@@ -138,7 +138,7 @@ function patchFrontmatter(mdx: string): string {
 
     return result;
   } catch {
-    // If frontmatter parsing fails, return the raw MDX unchanged.
-    return mdx;
+    // Fail closed: malformed or non-YAML output must not bypass validation.
+    throw new Error("Generated post has invalid YAML frontmatter");
   }
 }

@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { createHash } from "node:crypto";
-import matter from "gray-matter";
+import matter from "./safe-matter";
 import readingTime from "reading-time";
 import { redirect } from "next/navigation";
 import { getSession } from "./auth";

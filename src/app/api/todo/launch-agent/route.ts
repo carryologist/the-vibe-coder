@@ -53,6 +53,16 @@ export async function POST(request: NextRequest) {
   const unauthorized = await requireAdmin();
   if (unauthorized) return unauthorized;
 
+  // Do not hand untrusted backlog input to the broad personal agent identity.
+  // Enable only after the hardened template, restricted automation identity,
+  // injected secrets and network policy have been verified together.
+  if (process.env.CODER_AGENT_LAUNCH_ENABLED !== "true") {
+    return NextResponse.json(
+      { error: "Agent launch is temporarily disabled while workspace isolation is verified." },
+      { status: 503 }
+    );
+  }
+
   try {
     const token = process.env.CODER_API_TOKEN;
     if (!token) {

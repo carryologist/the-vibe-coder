@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import matter from "gray-matter";
+import matter from "./safe-matter";
 import readingTime from "reading-time";
 import { cache } from "react";
 import { Post, PostMeta } from "./types";

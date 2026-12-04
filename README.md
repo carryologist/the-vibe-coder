@@ -18,7 +18,7 @@ The entire site is developed inside [Coder](https://coder.com) cloud workspaces.
 |-------|------------|
 | Framework | Next.js 16 (App Router, React 19) |
 | Styling | Tailwind CSS v4 |
-| Content | MDX with gray-matter frontmatter |
+| Content | MDX with data-only YAML frontmatter |
 | Syntax Highlighting | rehype-pretty-code + Shiki |
 | AI Generation | Anthropic Claude |
 | Content Storage | GitHub API (commits MDX + images directly) |
@@ -115,6 +115,28 @@ Requires a bearer token (`MCP_API_TOKEN` env var). Example client config:
 ## Deployment
 
 Connected to Vercel for automatic deployments on push to `main`.
+
+### Security boundaries for content and agents
+
+All server-side frontmatter parsing uses `src/lib/safe-matter.ts`. It accepts
+plain `---` YAML mappings, rejects alternate language headers and unsupported
+tags, and bounds frontmatter size and aliases. It does not evaluate JavaScript.
+Keep this parser on generation, attribution, API, MCP, and build-time paths.
+
+The MCP endpoint retains all 16 tools and accepts legacy Streamable HTTP clients.
+It uses the patched SDK v2 with at most 10,000 tool-input elements. Authenticated
+POSTs additionally have a 1 MiB body limit, a 10,000-element envelope limit, and a
+64-level nesting limit; JSON-RPC batches and compressed bodies are rejected.
+Session-specific GET/DELETE and the old SSE transport are not supported. The
+configured endpoint remains `/api/mcp/mcp`; unauthenticated access is rejected.
+
+Agent launch defaults to disabled (`CODER_AGENT_LAUNCH_ENABLED` must equal
+`true`). Before enabling it, follow `docker/SECURITY.md` in `coder-templates`:
+verify the hardened running template, a non-admin automation identity that can
+access only the approved template/workspaces and blog repositories, no personal
+SSH/user secrets, reviewed PRs, and provisioner-enforced egress restrictions.
+Do not enable it just because a prompt asks the agent to use a safer template.
+Existing workspaces require rebuilding; source changes do not update them.
 
 ## License
 

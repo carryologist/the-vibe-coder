@@ -1,6 +1,6 @@
 import { productionSchema } from "@/lib/production";
 import { NextRequest, NextResponse } from "next/server";
-import matter from "gray-matter";
+import matter from "@/lib/safe-matter";
 import {
   commitFile,
   commitFileRaw,

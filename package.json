@@ -10,21 +10,20 @@
     "lint": "eslint",
     "test:production": "node --import tsx --test tests/production.test.tsx",
     "test:login-analytics": "node --import tsx --test tests/login-analytics.test.ts",
-    "test:efficiency": "node --import tsx --test tests/efficiency.test.ts"
+    "test:efficiency": "node --import tsx --test tests/efficiency.test.ts",
+    "test:security": "node --import tsx --test tests/security*.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.95.2",
     "@giscus/react": "^3.1.0",
-    "@modelcontextprotocol/sdk": "^1.26.0",
     "@types/unist": "^3.0.3",
     "@upstash/redis": "^1.37.0",
     "date-fns": "^4.1.0",
     "framer-motion": "^12.38.0",
     "fuse.js": "^7.3.0",
-    "gray-matter": "^4.0.3",
     "jose": "^6.2.2",
-    "mcp-handler": "^1.1.0",
-    "next": "^16.2.6",
+    "mcp-handler": "^2.5.0",
+    "next": "^16.5.0",
     "next-mdx-remote": "^6.0.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -37,7 +36,8 @@
     "shiki": "^4.0.2",
     "unist-util-visit": "^5.1.0",
     "yaml": "^2.9.1",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7",
+    "@modelcontextprotocol/server": "^2.4.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -45,13 +45,10 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.2.3",
-    "sharp": "^0.35.3",
+    "eslint-config-next": "16.5.0",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"
-  },
-  "overrides": {
-    "@hono/node-server": "^2.0.5"
   }
 }
