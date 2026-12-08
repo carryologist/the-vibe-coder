@@ -6,5 +6,5 @@ import { getPostViewCounts } from "./analytics";
 export const getCachedPostViewCounts = unstable_cache(
   getPostViewCounts,
   ["public-post-view-counts-v1"],
-  { revalidate: 300 },
+  { revalidate: 3600 },
 );

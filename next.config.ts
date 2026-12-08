@@ -31,6 +31,7 @@ const nextConfig: NextConfig = {
     "/*": ["./public/images/**/*", "./blog-drafts/**/*", "./docs/**/*"],
   },
   outputFileTracingIncludes: {
+    "/": ["./content/post-index.json"],
     "/posts/*/opengraph-image": ["./content/og-backgrounds/*.jpg"],
   },
   async headers() {

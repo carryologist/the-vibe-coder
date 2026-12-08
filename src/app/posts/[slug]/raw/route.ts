@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPostBySlug } from "@/lib/posts";
+import { getAllPosts, getPostBySlug } from "@/lib/posts";
+
+export const dynamic = "force-static";
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return getAllPosts().map(({ slug }) => ({ slug }));
+}
 
 /**
  * Markdown content negotiation endpoint.
@@ -10,7 +17,7 @@ import { getPostBySlug } from "@/lib/posts";
  *     Useful for tooling that wants a deterministic URL.
  *
  *  2. Internal rewrite from /posts/<slug> when the client sends
- *     Accept: text/markdown (handled in src/middleware.ts).
+ *     Accept: text/markdown (handled in src/proxy.ts).
  *     Browsers and ordinary crawlers send Accept: text/html and
  *     continue to receive the HTML page unchanged.
  *
