@@ -2,6 +2,9 @@ import { appendProductionMarkdown } from "@/lib/production";
 import { getAllPosts } from "@/lib/posts";
 import { mdxToFeedHtml } from "@/lib/rss-html";
 
+// Published content is a deployment snapshot. Convert it once during the build.
+export const dynamic = "force-static";
+
 function escapeXml(s: string): string {
   return s
     .replace(/&/g, "&amp;")

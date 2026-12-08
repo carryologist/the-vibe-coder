@@ -1,15 +1,14 @@
 import { Suspense } from "react";
-import { getAllPosts, getAllTags } from "@/lib/posts";
+import { getPublicPostCards } from "@/lib/public-post-index";
 import { getCommentCounts } from "@/lib/discussions";
 import { getCachedPostViewCounts } from "@/lib/cached-analytics";
-import { postCardData } from "@/lib/post-card-data";
 import { AnimateIn } from "@/components/AnimateIn";
 import { PostListWithFilters } from "@/components/PostListWithFilters";
 
 // Keep the homepage on ISR instead of the per-request function path.
 // Counts are allowed to lag; saving Fluid CPU matters more than live
 // comment/view numbers on every reader hit.
-export const revalidate = 300;
+export const revalidate = 3600;
 
 export default async function HomePage() {
   // Admin state is resolved on the client by the AdminCardControlsIsland
@@ -17,19 +16,19 @@ export default async function HomePage() {
   // lets the homepage stay statically rendered for the ISR window.
 
   const [posts, commentCounts] = await Promise.all([
-    getAllPosts(),
+    getPublicPostCards(),
     getCommentCounts(),
   ]);
 
   const viewCounts = await getCachedPostViewCounts(posts.map((p) => p.slug));
 
   const postsWithComments = posts.map((post) => ({
-    ...postCardData(post),
+    ...post,
     commentCount: commentCounts[post.slug] ?? 0,
     viewCount: viewCounts[post.slug] ?? 0,
   }));
 
-  const allTags = getAllTags();
+  const allTags = [...new Set(posts.flatMap((post) => post.tags))].sort();
 
   return (
     <div>

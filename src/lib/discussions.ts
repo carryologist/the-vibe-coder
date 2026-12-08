@@ -40,7 +40,7 @@ export async function getCommentCounts(): Promise<Record<string, number>> {
         `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/discussions?per_page=${PER_PAGE}&page=${page}`,
         {
           headers,
-          next: { revalidate: 300 },
+          next: { revalidate: 3600 },
         },
       );
 

@@ -166,7 +166,8 @@ what a post discusses. New-post readiness reminders are advisory, not blockers.
 
 ### Public delivery and editorial updates
 
-The homepage caches public view counts for five minutes, sends only card metadata,
+The homepage refreshes hourly using a build-generated public post index and hourly
+view/comment counts, sends only card metadata,
 and renders the first 24 cards with a client-side “Show more” control. Filter URLs
 use the browser history API without fetching a new server component payload.
 Authentication, revocation, and rate limits remain uncached.
@@ -185,3 +186,15 @@ are preserved. Runtime traces exclude the original public image tree; social-car
 functions include only the generated backgrounds. Full-text search remains lazy
 and CDN-served. The blog's own charts and popularity ranking provide analytics;
 the separate Vercel Web Analytics beacon has been removed.
+
+Feeds (`/feed.xml`, `/syndicate.xml`), `/llms-full.txt`, the feed stylesheet,
+and published `/posts/<slug>/raw` responses are prerendered during the build.
+Syndication is an optional static export for occasional imports; requesting it
+no longer converts posts at runtime. Public content updates when a publication
+or manual deployment completes. Unknown raw slugs return 404. The proxy only
+negotiates Markdown for explicit Markdown/CLI candidates; ordinary HTML readers,
+social cards and direct raw requests bypass it. Admin/API protection is unchanged.
+
+`npm run test:runtime-efficiency` checks proxy matching, representation selection,
+auth protection and the generated public index. Run the production build to verify
+that the public resource routes are static and the homepage revalidates hourly.

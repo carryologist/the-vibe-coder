@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse, userAgent } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 import { isSessionRevoked } from "@/lib/session-revocation";
 
@@ -107,10 +107,9 @@ export async function proxy(request: NextRequest) {
  * header. Search/social bots still get HTML for indexing and cards.
  */
 function prefersMarkdown(accept: string, request: NextRequest): boolean {
-  const { ua, isBot } = userAgent(request);
+  const ua = request.headers.get("user-agent") ?? "";
   if (
-    isBot &&
-    /curl|wget|python|httpie|go-http-client|okhttp|axios|fetch|node|undici/i.test(ua)
+    /(?:^|[\s/(])(?:curl|wget|python(?:-requests|-httpx|-urllib)?|httpie|go-http-client|okhttp|axios|fetch|node|undici)(?:[/\s;)]|$)/i.test(ua)
   ) {
     return true;
   }
@@ -130,7 +129,18 @@ function prefersMarkdown(accept: string, request: NextRequest): boolean {
 }
 
 export const config = {
-  // Keep proxy off the cacheable public shell. Static CSP headers are in
-  // next.config.ts, so public pages do not need per-request proxy work.
-  matcher: ["/admin/:path*", "/api/:path*", "/posts/:slug*"],
+  // Ordinary HTML readers and direct raw/image requests bypass proxy entirely.
+  // Only Markdown/CLI candidates need negotiation; auth coverage stays intact.
+  matcher: [
+    "/admin/:path*",
+    "/api/:path*",
+    {
+      source: "/posts/:slug",
+      has: [{ type: "header", key: "accept", value: ".*text/markdown.*" }],
+    },
+    {
+      source: "/posts/:slug",
+      has: [{ type: "header", key: "user-agent", value: ".*([cC][uU][rR][lL]|[wW][gG][eE][tT]|[pP][yY][tT][hH][oO][nN]|[hH][tT][tT][pP][iI][eE]|[gG][oO]-[hH][tT][tT][pP]-[cC][lL][iI][eE][nN][tT]|[oO][kK][hH][tT][tT][pP]|[aA][xX][iI][oO][sS]|[fF][eE][tT][cC][hH]|[nN][oO][dD][eE]|[uU][nN][dD][iI][cC][iI]).*" }],
+    },
+  ],
 };

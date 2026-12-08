@@ -2,6 +2,9 @@ import { appendProductionMarkdown } from "@/lib/production";
 import { getAllPosts } from "@/lib/posts";
 import { mdxToFeedHtml } from "@/lib/rss-html";
 
+// Occasional newsletter imports use a build artifact, not runtime conversion.
+export const dynamic = "force-static";
+
 /**
  * Escape a string for safe inclusion inside a CDATA section. CDATA can
  * hold anything except the literal sequence `]]>`, which we split.
