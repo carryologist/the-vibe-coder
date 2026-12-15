@@ -14,10 +14,10 @@ test("publishing at 5 AM uses the Pacific offset for the selected date", () => {
   assert.equal(new Date(evening!).toISOString(), "2027-07-11T04:00:00.000Z");
 });
 
-test("the picker minimum and default follow the Pacific calendar", () => {
+test("the picker minimum and 5 AM default follow the Pacific calendar", () => {
   const now = new Date("2026-12-01T02:23:00Z");
   assert.equal(pacificPickerValue(now), "2026-11-30T18:23");
-  assert.equal(defaultPacificSchedule(now), "2026-12-01T09:00");
+  assert.equal(defaultPacificSchedule(now), "2026-12-01T05:00");
 });
 
 test("daylight saving transitions handle missing and repeated times", () => {
