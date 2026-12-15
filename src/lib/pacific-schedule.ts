@@ -37,7 +37,7 @@ export function defaultPacificSchedule(now: Date): string {
   const today = pacificPickerValue(now).slice(0, 10);
   const tomorrow = new Date(`${today}T00:00:00Z`);
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-  return `${tomorrow.toISOString().slice(0, 10)}T09:00`;
+  return `${tomorrow.toISOString().slice(0, 10)}T05:00`;
 }
 
 export function pacificPublishAt(value: string): string | undefined {
