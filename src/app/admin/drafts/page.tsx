@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getAllPostsAdminLive } from "@/lib/admin-posts";
+import { getAdminPostListingLive } from "@/lib/admin-posts";
+import { AdminPostIssues } from "@/components/admin/AdminPostIssues";
 import { DraftsList } from "@/components/admin/DraftsList";
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function DraftsPage() {
-  const allPosts = await getAllPostsAdminLive();
+  const { posts: allPosts, issues } = await getAdminPostListingLive();
   const drafts = allPosts
     .filter((p) => !p.published)
     .map(({ slug, title, date, description, tags, publishAt }) => ({
@@ -46,6 +47,8 @@ export default async function DraftsPage() {
         </span>
       </div>
 
+      <AdminPostIssues issues={issues} />
+
       {scheduled.length > 0 && unscheduled.length > 0 && (
         <div className="mb-4">
           <h2 className="mb-3 font-mono text-[11px] uppercase tracking-widest text-secondary">
@@ -55,6 +58,7 @@ export default async function DraftsPage() {
       )}
 
       <DraftsList
+        hasSkippedPosts={issues.length > 0}
         drafts={[
           ...scheduled.sort(
             (a, b) =>

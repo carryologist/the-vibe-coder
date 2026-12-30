@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getAllPostsAdminLive } from "@/lib/admin-posts";
+import { getAdminPostListingLive } from "@/lib/admin-posts";
+import { AdminPostIssues } from "@/components/admin/AdminPostIssues";
 import EditPostPicker from "@/components/admin/EditPostPicker";
 import { AnalyticsChart } from "@/components/admin/AnalyticsChart";
 
@@ -12,7 +13,8 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
-  const posts = (await getAllPostsAdminLive()).map(({ slug, title, date, published }) => ({
+  const { posts: allPosts, issues } = await getAdminPostListingLive();
+  const posts = allPosts.map(({ slug, title, date, published }) => ({
     slug,
     title,
     date,
@@ -24,6 +26,8 @@ export default async function AdminDashboardPage() {
       <h1 className="font-mono text-xs uppercase tracking-widest text-primary mb-8">
         {"// Dashboard"}
       </h1>
+
+      <AdminPostIssues issues={issues} />
 
       <div className="mb-8">
         <AnalyticsChart />
