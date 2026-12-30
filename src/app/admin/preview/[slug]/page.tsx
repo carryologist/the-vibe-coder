@@ -7,6 +7,8 @@ import remarkGfm from "remark-gfm";
 import { remarkSmartQuotes } from "@/lib/remark-smart-quotes";
 import { smartQuotes } from "@/lib/typography";
 import { getPostBySlugAdminLive } from "@/lib/admin-posts";
+import { FrontmatterError } from "@/lib/safe-matter";
+import { AdminPostIssues } from "@/components/admin/AdminPostIssues";
 import { MDXComponents } from "@/components/MDXComponents";
 import { ReadingProgress } from "@/components/ReadingProgress";
 import { AnimateIn } from "@/components/AnimateIn";
@@ -29,7 +31,13 @@ export const dynamic = "force-dynamic";
 
 export default async function PreviewPage({ params }: PreviewPageProps) {
   const { slug } = await params;
-  const post = await getPostBySlugAdminLive(slug);
+  let post: Awaited<ReturnType<typeof getPostBySlugAdminLive>>;
+  try {
+    post = await getPostBySlugAdminLive(slug);
+  } catch (error) {
+    if (!(error instanceof FrontmatterError)) throw error;
+    return <AdminPostIssues issues={[{ filename: `${slug}.mdx`, reason: error.message }]} />;
+  }
   if (!post) notFound();
 
   const formattedDate = new Intl.DateTimeFormat("en-US", {

@@ -22,6 +22,7 @@ interface Draft {
 
 interface DraftsListProps {
   drafts: Draft[];
+  hasSkippedPosts?: boolean;
 }
 
 function relativeTime(dateStr: string): string {
@@ -42,7 +43,7 @@ function relativeTime(dateStr: string): string {
   return `${Math.abs(diffDays)}d ago`;
 }
 
-export function DraftsList({ drafts }: DraftsListProps) {
+export function DraftsList({ drafts, hasSkippedPosts = false }: DraftsListProps) {
   const [publishingSlug, setPublishingSlug] = useState<string | null>(null);
   const [publishedSlugs, setPublishedSlugs] = useState<Set<string>>(
     new Set(),
@@ -191,7 +192,7 @@ export function DraftsList({ drafts }: DraftsListProps) {
       {activeDrafts.length === 0 && justPublished.length === 0 && (
         <div className="rounded-xl border border-outline-variant/10 bg-surface-low p-8 text-center">
           <p className="font-mono text-sm text-on-surface-variant">
-            No drafts. All posts are published.
+            {hasSkippedPosts ? "No readable drafts. Some posts could not be loaded." : "No drafts. All posts are published."}
           </p>
           <Link
             href="/admin/record"
