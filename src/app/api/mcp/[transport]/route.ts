@@ -1,3 +1,4 @@
+import { getTodo, todoReadSchema, todoWriteSchema, updateTodo } from "@/lib/mcp-todo";
 import { validateMcpRequest } from "@/lib/mcp-input";
 import { getAnalyticsSummary } from "@/lib/analytics";
 import { productionSchema } from "@/lib/production";
@@ -855,62 +856,19 @@ const handler = createMcpHandler(
     server.registerTool(
       "get_todo",
       {
-        description: "Read the current content/TODO.md editorial calendar and task list.",
-        inputSchema: z.object({}),
+        description: "No arguments returns full TODO.md and blobSha. For discovery pass section for five open previews, then cursor alone for more.",
+        inputSchema: todoReadSchema,
       },
-      async () => {
-        mcpLog("get_todo", "read");
-        const raw = await readFile("content/TODO.md");
-        if (!raw) {
-          return {
-            content: [
-              {
-                type: "text" as const,
-                text: JSON.stringify({ error: "TODO.md not found" }),
-              },
-            ],
-            isError: true,
-          };
-        }
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: JSON.stringify({ content: raw }, null, 2),
-            },
-          ],
-        };
-      }
+      getTodo
     );
 
     server.registerTool(
       "update_todo",
       {
-        description: "Update the content/TODO.md file. Replaces the entire file content. " +
-        "Read it first with get_todo, make changes, then write back.",
-        inputSchema: z.object({
-        content: z
-          .string()
-          .min(1)
-          .describe("Full replacement content for TODO.md."),
-      }),
+        description: "Replace TODO.md using full content and its original blobSha from get_todo({}). On conflict read again and reconcile. Never replay blindly.",
+        inputSchema: todoWriteSchema,
       },
-      async ({ content }) => {
-        mcpLog("update_todo", "write");
-        const sha = await commitFile(
-          "content/TODO.md",
-          content,
-          "[mcp] chore: update TODO.md",
-        );
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: JSON.stringify({ success: true, sha }, null, 2),
-            },
-          ],
-        };
-      }
+      updateTodo
     );
 
     // =======================================================================

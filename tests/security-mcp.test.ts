@@ -75,3 +75,126 @@ test("patched MCP handler keeps legacy clients, auth, all tools, and read-only c
     }
   }
 });
+
+test("TODO tools bind previews and edits to the reader's snapshot", async (t) => {
+  const old = { ...process.env };
+  const originalFetch = globalThis.fetch;
+  const a = "a".repeat(40), b = "b".repeat(40), commit = "c".repeat(40);
+  const baseline = [
+    "## Up Next", "- [x] done", ...Array.from({ length: 6 }, (_, i) => `- [ ] item ${i}`),
+    "## Active Editorial Sources", "- [ ] verify", "## Ideas / Backlog", "### Later", "- [ ] " + "📝".repeat(180), "## Done", "- [ ] ignored",
+  ].join("\r\n");
+  let raw = baseline, blob = a, puts = 0, reads = 0;
+  let mode = "normal";
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    for (const k of ["MCP_API_TOKEN", "GITHUB_TOKEN", "GITHUB_REPO", "KV_REST_API_URL", "KV_REST_API_TOKEN"]) {
+      if (old[k] === undefined) delete process.env[k];
+      else process.env[k] = old[k];
+    }
+  });
+  process.env.MCP_API_TOKEN = "test-mcp-token-at-least-16";
+  process.env.GITHUB_TOKEN = "fixture";
+  process.env.GITHUB_REPO = "test-only/content";
+  delete process.env.KV_REST_API_URL;
+  delete process.env.KV_REST_API_TOKEN;
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), "https://api.github.com/repos/test-only/content/contents/content/TODO.md");
+    if (init?.method === "PUT") {
+      puts++;
+      const body = JSON.parse(String(init.body));
+      assert.equal(body.sha, a);
+      assert.equal(body.branch, "main");
+      if (mode === "race") return new Response("changed", { status: 409 });
+      raw = Buffer.from(body.content, "base64").toString();
+      blob = b;
+      if (mode === "timeout") throw new Error("fixture timeout after commit");
+      if (mode === "drift") raw += "another edit";
+      return Response.json({ commit: { sha: commit } });
+    }
+    reads++;
+    if (mode === "missing" || (mode === "offline" && blob === b)) return new Response("", { status: 503 });
+    return Response.json({ content: Buffer.from(raw).toString("base64"), sha: blob });
+  };
+  async function call(name: string, args: object) {
+    const result = await payload(await POST(request({
+      jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args },
+    })));
+    assert.ok(result.result, JSON.stringify(result.error));
+    return result.result;
+  }
+  async function read(args: object = {}) {
+    const result = await call("get_todo", args);
+    const data = JSON.parse(result.content[0].text);
+    assert.equal(!!result.isError, !!data.error);
+    return data;
+  }
+  const edit = { content: baseline + "\nnew", blobSha: a };
+  async function write() {
+    const result = await call("update_todo", edit);
+    const data = JSON.parse(result.content[0].text);
+    assert.equal(!!result.isError, !!data.error);
+    return data;
+  }
+
+  await t.test("legacy reads, bounded previews, section boundaries and stale cursors", async () => {
+    assert.deepEqual(await read(), { content: baseline, blobSha: a });
+    const first = await read({ section: "Up Next" });
+    assert.equal(first.items.length, 5);
+    assert.equal(first.total, 6);
+    assert.equal(first.content, undefined);
+    const last = await read({ cursor: first.nextCursor });
+    assert.deepEqual(last.items, [{ line: 8, preview: "item 5", truncated: false }]);
+    assert.equal(last.nextCursor, null);
+    const editorial = await read({ section: "Active Editorial Sources" });
+    assert.equal(editorial.total, 1);
+    assert.equal(editorial.items[0].preview, "verify");
+    const backlog = await read({ section: "Ideas / Backlog" });
+    assert.equal(backlog.total, 1);
+    assert.equal(backlog.items[0].preview, "📝".repeat(160));
+    assert.equal(backlog.items[0].truncated, true);
+    assert.equal((await read({ cursor: "wrong" })).error, "invalid_cursor");
+    blob = b;
+    assert.equal((await read({ cursor: first.nextCursor })).error, "conflict");
+    assert.equal((await write()).error, "conflict");
+    blob = a;
+    assert.equal(puts, 0);
+  });
+
+  await t.test("missing or malformed revisions, no-ops and unavailable reads never write", async () => {
+    for (const args of [{ content: raw }, { content: raw, blobSha: "bad" }, { ...edit, content: " " }]) {
+      assert.equal((await call("update_todo", args)).isError, true);
+    }
+    const noop = await call("update_todo", { content: raw, blobSha: a });
+    assert.deepEqual(JSON.parse(noop.content[0].text), { success: true, changed: false, blobSha: a, sha: null });
+    mode = "missing";
+    assert.equal((await write()).error, "todo_unavailable");
+    assert.equal((await read()).error, "todo_unavailable");
+    assert.equal(puts, 0);
+  });
+
+  await t.test("one conditional PUT, distinct SHAs, no replay on conflict or uncertain outcome", async () => {
+    for (const [scenario, expected] of Object.entries({
+      race: "conflict", timeout: "write_unconfirmed", drift: "readback_mismatch", offline: "readback_unavailable", normal: "",
+    })) {
+      mode = scenario;
+      raw = baseline;
+      blob = a;
+      const before = puts;
+      reads = 0;
+      const result = await write();
+      assert.equal(puts, before + 1);
+      assert.equal(reads, ["race", "timeout"].includes(mode) ? 1 : 2);
+      if (expected) {
+        assert.equal(result.error, expected);
+        assert.equal(result.success, undefined);
+        if (mode === "drift" || mode === "offline") assert.equal(result.sha, commit);
+      } else {
+        assert.deepEqual(result, { success: true, changed: true, sha: commit, blobSha: b });
+        assert.equal(raw, edit.content);
+        assert.equal((await write()).error, "conflict");
+        assert.equal(puts, before + 1);
+      }
+    }
+  });
+});
