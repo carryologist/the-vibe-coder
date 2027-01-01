@@ -9,18 +9,14 @@ interface DisplayItem {
   html: string;
 }
 
-/**
- * A DisplayItem with a client-only identity. Item text is not unique (the
- * backlog legitimately contains repeated bullets, and reorderUpNext treats
- * them as a multiset), so text cannot be used as a React key: duplicates
- * would collide and reconcile the wrong row on a move.
- */
+// Keep duplicate rows distinct across moves and successive saves.
 interface KeyedItem extends DisplayItem {
   uid: string;
 }
 
 interface Props {
   initialItems: DisplayItem[];
+  initialBlobSha: string;
 }
 
 /**
@@ -30,11 +26,11 @@ interface Props {
  * content/TODO.md until Save is clicked, so rearranging several items
  * doesn't fire a Vercel deploy per move.
  */
-export function TodoReorderList({ initialItems }: Props) {
+export function TodoReorderList({ initialItems, initialBlobSha }: Props) {
   const [items, setItems] = useState<KeyedItem[]>(() =>
     initialItems.map((item, i) => ({ ...item, uid: `item-${i}` }))
   );
-  const [baseline, setBaseline] = useState<KeyedItem[]>(items);
+  const [baseline, setBaseline] = useState({ items, blobSha: initialBlobSha });
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -43,7 +39,7 @@ export function TodoReorderList({ initialItems }: Props) {
   const dragImageRef = useRef<HTMLDivElement | null>(null);
 
   const dirty = useMemo(
-    () => items.some((item, i) => item.uid !== baseline[i]?.uid),
+    () => items.some((item, i) => item.uid !== baseline.items[i]?.uid),
     [items, baseline]
   );
 
@@ -66,6 +62,10 @@ export function TodoReorderList({ initialItems }: Props) {
   }
 
   async function save() {
+    if (saving || !dirty) return;
+    // Positions belong to the last confirmed order, not the initial render.
+    const positions = new Map(baseline.items.map((item, i) => [item.uid, i]));
+    const order = items.map(item => positions.get(item.uid));
     setSaving(true);
     setError(null);
     setSaved(false);
@@ -73,24 +73,31 @@ export function TodoReorderList({ initialItems }: Props) {
       const res = await fetch("/api/todo", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ order: items.map((i) => i.text) }),
+        body: JSON.stringify({ blobSha: baseline.blobSha, order }),
       });
+      const data = await res.json();
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || `Save failed: ${res.status}`);
+        setError(data?.error || `Save failed: ${res.status}. Reload and check the order.`);
+        return;
       }
-      setBaseline(items);
+      if (data?.success !== true || typeof data.blobSha !== "string" ||
+          !/^[0-9a-f]{40}$/.test(data.blobSha)) {
+        setError("Save could not be verified. Reload and check the order before retrying.");
+        return;
+      }
+      // The user may have moved more rows while this request was pending.
+      setBaseline({ items, blobSha: data.blobSha });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
+    } catch {
+      setError("Save outcome unknown. Check history and reload before retrying.");
     } finally {
       setSaving(false);
     }
   }
 
   function discard() {
-    setItems(baseline);
+    setItems(baseline.items);
     setError(null);
   }
 
@@ -216,10 +223,10 @@ export function TodoReorderList({ initialItems }: Props) {
             Discard changes
           </button>
         )}
-        {saved && (
+        {saved && !dirty && (
           <span className="font-mono text-xs text-green-400">Saved.</span>
         )}
-        {dirty && !saved && (
+        {dirty && (
           <span className="font-mono text-xs text-outline">
             Unsaved changes
           </span>

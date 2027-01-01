@@ -74,10 +74,6 @@ export async function getUpNextSnapshot() {
   return section ? { blobSha: file.sha, items: section.items } : null;
 }
 
-export async function getUpNextItems(): Promise<TodoItem[]> {
-  return (await getUpNextSnapshot())?.items ?? [];
-}
-
 /** Order contains zero-based positions from the exact snapshot the user saw.
  * Move original lines verbatim so duplicate text, checkbox case and spacing survive.
  */
