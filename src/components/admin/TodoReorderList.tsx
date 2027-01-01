@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import LaunchAgentButton from "@/components/admin/LaunchAgentButton";
 
 interface DisplayItem {
   checked: boolean;
@@ -176,14 +175,7 @@ export function TodoReorderList({ initialItems, initialBlobSha }: Props) {
                 dangerouslySetInnerHTML={{ __html: item.html }}
               />
             </div>
-            {/* On mobile this row stacks below the text so the launch-agent
-                button/error and the reorder arrows have room to breathe
-                instead of cramming into one line and overlapping. At sm+
-                `contents` drops this wrapper from the box model so its
-                children rejoin the outer flex row, matching the original
-                single-row desktop layout. */}
             <div className="flex items-center justify-between gap-2 sm:contents">
-              {!item.checked && <LaunchAgentButton text={item.text} />}
               <div className="flex shrink-0 gap-1 sm:ml-2 sm:flex-col sm:gap-0.5">
                 <button
                   onClick={() => move(i, i - 1)}

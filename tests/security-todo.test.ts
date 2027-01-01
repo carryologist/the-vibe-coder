@@ -1,3 +1,4 @@
+import { config, pin } from "./authority-fixture";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
@@ -18,6 +19,17 @@ test("reorder moves exact lines, including duplicate text, without touching othe
 });
 
 test("reorder endpoint enforces the revision from the displayed snapshot", async t => {
+  const previousPin = process.env.TODO_AUTHORITY_SHA256;
+  const record = config("test/content");
+  pin(record);
+  const previousWriteMode = process.env.TODO_WRITE_MODE;
+  t.after(() => {
+    if (previousPin === undefined) delete process.env.TODO_AUTHORITY_SHA256;
+    else process.env.TODO_AUTHORITY_SHA256 = previousPin;
+    if (previousWriteMode === undefined) delete process.env.TODO_WRITE_MODE;
+    else process.env.TODO_WRITE_MODE = previousWriteMode;
+  });
+  process.env.TODO_WRITE_MODE = "legacy";
   const prev = { ...process.env };
   const fetchBefore = globalThis.fetch;
   t.after(() => {
@@ -36,6 +48,7 @@ test("reorder endpoint enforces the revision from the displayed snapshot", async
   const first = "a".repeat(40), second = "b".repeat(40), commit = "c".repeat(40);
   let content = original, sha = first, puts = 0, gets = 0, mode = "";
   globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/authority.json?ref=main")) return new Response(record);
     assert.equal(String(url), "https://api.github.com/repos/test/content/contents/content/TODO.md");
     if (init?.method === "PUT") {
       puts++;

@@ -1,5 +1,10 @@
 # TODO tool client migration
 
+A read with `readOnly: true` permits historical lookup only. Never infer permission from a writable-looking response. A denied `update_todo` returns `todo_read_only`. Stop and retain the intended update privately. Do not fall back to Git.
+
+The candidate server permits legacy TODO writes only with explicit `TODO_WRITE_MODE=legacy`, an independent `TODO_AUTHORITY_SHA256` release pin and a fresh matching revision 1 authority record from the content repository on main. Without all three conditions it denies writes. A future authority revision needs review. The server never grants issue writes. Disable legacy mode and drain pending writes before switching authorities. Repository writers outside this server require separate control.
+
+
 Use these calls only after confirming the server advertises the new schemas in tools/list. Upgrade writers in coordination with the server. The older server can ignore unknown arguments and perform an unconditional replacement.
 
 ## Discovery

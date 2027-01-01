@@ -1,3 +1,4 @@
+import { config, pin } from "./authority-fixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MAX_MCP_BYTES, MAX_MCP_ELEMENTS, validateMcpRequest } from "../src/lib/mcp-input";
@@ -77,6 +78,17 @@ test("patched MCP handler keeps legacy clients, auth, all tools, and read-only c
 });
 
 test("TODO tools bind previews and edits to the reader's snapshot", async (t) => {
+  const previousPin = process.env.TODO_AUTHORITY_SHA256;
+  const record = config("test-only/content");
+  pin(record);
+  const previousWriteMode = process.env.TODO_WRITE_MODE;
+  t.after(() => {
+    if (previousPin === undefined) delete process.env.TODO_AUTHORITY_SHA256;
+    else process.env.TODO_AUTHORITY_SHA256 = previousPin;
+    if (previousWriteMode === undefined) delete process.env.TODO_WRITE_MODE;
+    else process.env.TODO_WRITE_MODE = previousWriteMode;
+  });
+  process.env.TODO_WRITE_MODE = "legacy";
   const old = { ...process.env };
   const originalFetch = globalThis.fetch;
   const a = "a".repeat(40), b = "b".repeat(40), commit = "c".repeat(40);
@@ -99,6 +111,7 @@ test("TODO tools bind previews and edits to the reader's snapshot", async (t) =>
   delete process.env.KV_REST_API_URL;
   delete process.env.KV_REST_API_TOKEN;
   globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/authority.json?ref=main")) return new Response(record);
     assert.equal(String(url), "https://api.github.com/repos/test-only/content/contents/content/TODO.md");
     if (init?.method === "PUT") {
       puts++;

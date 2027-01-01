@@ -1,3 +1,4 @@
+import { todoFrozen } from "@/lib/todo-freeze";
 import { z } from "zod";
 import { commitFile, GitHubConflictError, readFileWithSha } from "./github";
 import { mcpLog } from "./mcp-log";
@@ -48,7 +49,8 @@ export async function getTodo({ section, cursor }: z.infer<typeof todoReadSchema
   if (!file) return reply({ error: "todo_unavailable" }, true);
   const { content, sha: blobSha } = file;
   if (expected && expected !== blobSha) return conflict();
-  if (!section) return reply({ content, blobSha });
+  const mode = await todoFrozen() ? { readOnly: true } : {};
+  if (!section) return reply({ content, blobSha, ...mode });
 
   const lines = content.split(/\r?\n/);
   const start = lines.findIndex(line => line.trim() === `## ${section}`);
@@ -66,11 +68,12 @@ export async function getTodo({ section, cursor }: z.infer<typeof todoReadSchema
   if (offset && offset >= total) return reply({ error: "invalid_cursor" }, true);
   const next = offset + items.length;
   const nextCursor = next < total ? `${blobSha}:${sections.indexOf(section)}:${next}` : null;
-  return reply({ section, blobSha, total, items, nextCursor });
+  return reply({ section, blobSha, total, items, nextCursor, ...mode });
 }
 
 export async function updateTodo({ content, blobSha }: z.infer<typeof todoWriteSchema>) {
   mcpLog("update_todo", "write");
+  if (await todoFrozen()) return reply({ error: "todo_read_only" }, true);
   if (!content.trim()) return reply({ error: "empty_content" }, true);
   const current = await snapshot();
   if (!current) return reply({ error: "todo_unavailable" }, true);

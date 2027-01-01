@@ -89,7 +89,7 @@ The site exposes an [MCP](https://modelcontextprotocol.io) server at `/api/mcp/m
 | Category | Tools |
 |----------|-------|
 | Content | `list_posts`, `get_post`, `create_post`, `update_post`, `publish_post`, `unpublish_post`, `delete_post` |
-| Editorial | `list_fodder`, `get_fodder`, `get_todo`, `update_todo` |
+| Editorial | `list_fodder`, `get_fodder`, `get_todo`, [guarded legacy `update_todo`](docs/mcp-todo.md) |
 | Analytics | `analytics_summary` |
 | Deploy & Syndication | `trigger_deploy`, `syndicate_post` |
 | Diagnostics | `site_health`, `get_settings` |

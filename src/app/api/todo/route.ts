@@ -1,3 +1,4 @@
+import { todoFrozen } from "@/lib/todo-freeze";
 import { NextRequest, NextResponse } from "next/server";
 import { readFileWithSha, commitFile, GitHubConflictError } from "@/lib/github";
 import { reorderUpNext, TodoConflictError } from "@/lib/todo";
@@ -12,6 +13,7 @@ const conflict = () => NextResponse.json(
 export async function PUT(request: NextRequest) {
   const unauthorized = await requireAdmin();
   if (unauthorized) return unauthorized;
+  if (await todoFrozen()) return NextResponse.json({ error: "TODO is read-only" }, { status: 410 });
 
   const body = await request.json().catch(() => null);
   if (!body || !Array.isArray(body.order) || !body.order.every(Number.isInteger)) {

@@ -49,9 +49,14 @@ function buildPrompt(itemText: string): string {
 // meaning something is still escaping uncaught. Every branch below now
 // also console.error()s before returning, so the real cause shows up in
 // `vercel logs` / the dashboard's Runtime Logs on the next attempt.
-export async function POST(request: NextRequest) {
+export async function POST() {
   const unauthorized = await requireAdmin();
   if (unauthorized) return unauthorized;
+  return NextResponse.json({ error: "Legacy integration disabled" }, { status: 410 });
+}
+
+// Retained for historical review only. No route calls this function.
+async function legacyLaunch(request: NextRequest) {
 
   // Do not hand untrusted backlog input to the broad personal agent identity.
   // Enable only after the hardened template, restricted automation identity,
@@ -188,3 +193,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+void legacyLaunch;

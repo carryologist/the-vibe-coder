@@ -1,3 +1,4 @@
+import { todoFrozen } from "@/lib/todo-freeze";
 import type { Metadata } from "next";
 import { getUpNextSnapshot, renderInlineMarkdown } from "@/lib/todo";
 import { TodoReorderList } from "@/components/admin/TodoReorderList";
@@ -15,6 +16,7 @@ const TODO_GITHUB_URL =
   "https://github.com/carryologist/the-vibe-coder-content/blob/main/content/TODO.md";
 
 export default async function AdminTodoPage() {
+  if (await todoFrozen()) return <a href={TODO_GITHUB_URL}>TODO (read-only)</a>;
   const snapshot = await getUpNextSnapshot();
   // Precompute the inline-Markdown HTML server-side so the client
   // component never needs to import the server-only todo.ts module

@@ -856,7 +856,7 @@ const handler = createMcpHandler(
     server.registerTool(
       "get_todo",
       {
-        description: "No arguments returns full TODO.md and blobSha. For discovery pass section for five open previews, then cursor alone for more.",
+        description: "Historical if readOnly. No arguments returns full TODO.md and blobSha. For discovery pass section for five open previews, then cursor alone for more.",
         inputSchema: todoReadSchema,
       },
       getTodo
@@ -865,7 +865,7 @@ const handler = createMcpHandler(
     server.registerTool(
       "update_todo",
       {
-        description: "Replace TODO.md using full content and its original blobSha from get_todo({}). On conflict read again and reconcile. Never replay blindly.",
+        description: "Only when explicitly writable and authorized. Replace TODO.md using full content and its original blobSha from get_todo({}). On conflict read again and reconcile. Never replay blindly.",
         inputSchema: todoWriteSchema,
       },
       updateTodo

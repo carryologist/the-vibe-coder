@@ -1,3 +1,4 @@
+import { checkTodoWrite } from "./todo-freeze";
 const GITHUB_API = "https://api.github.com";
 
 function getConfig() {
@@ -62,6 +63,7 @@ async function putContents(
   message: string,
   options: CommitOptions
 ): Promise<string> {
+  await checkTodoWrite(path);
   const { token, repo } = getConfig();
   const url = contentsUrl(repo, path);
 
@@ -90,6 +92,7 @@ async function putContents(
   // with 422 if the file already exists, which is exactly the
   // "create only" precondition we want.
 
+  if (options.expectedSha === undefined) await checkTodoWrite(path);
   const res = await fetch(url, {
     method: "PUT",
     headers: headers(token),
@@ -201,6 +204,7 @@ export async function updateFile(
   transform: (current: string) => string | null,
   attempts = 3
 ): Promise<string | null> {
+  await checkTodoWrite(path);
   for (let attempt = 0; attempt < attempts; attempt++) {
     const current = await readFileWithSha(path);
     if (!current) return null;
@@ -230,6 +234,7 @@ export async function deleteFile(
   path: string,
   message: string
 ): Promise<string> {
+  await checkTodoWrite(path);
   const { token, repo } = getConfig();
   const url = contentsUrl(repo, path);
 
@@ -243,6 +248,7 @@ export async function deleteFile(
   }
   const { sha } = await existing.json();
 
+  await checkTodoWrite(path);
   const res = await fetch(url, {
     method: "DELETE",
     headers: headers(token),

@@ -183,6 +183,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
+  return NextResponse.json({ error: "Legacy integration disabled" }, { status: 410 });
+}
+
+// Retained for historical review only. No route calls this function.
+async function legacySlack(body: string) {
+
   // Slack sends slash command payloads as form-encoded.
   const params = new URLSearchParams(body);
   const text = params.get("text") ?? "";
@@ -233,3 +239,5 @@ export async function POST(req: NextRequest) {
     });
   }
 }
+
+void legacySlack;
