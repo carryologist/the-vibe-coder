@@ -13,7 +13,7 @@
 // moved), not an autosave-per-drag, so dragging several items around
 // doesn't fire a Vercel deploy per move.
 
-import { readFile } from "./github";
+import { readFileWithSha } from "./github";
 
 export interface TodoItem {
   checked: boolean;
@@ -56,7 +56,7 @@ function parseUpNextSection(raw: string): UpNextSection | null {
   const bulletLineIndices: number[] = [];
   const items: TodoItem[] = [];
   for (let i = startIdx + 1; i < endIdx; i++) {
-    const match = lines[i].match(/^-\s\[([ xX])\]\s*(.*)$/);
+    const match = lines[i].replace(/\r$/, "").match(/^-\s\[([ xX])\]\s*(.*)$/);
     if (match) {
       bulletLineIndices.push(i);
       items.push({ checked: match[1].toLowerCase() === "x", text: match[2] });
@@ -66,70 +66,40 @@ function parseUpNextSection(raw: string): UpNextSection | null {
   return { lines, bulletLineIndices, items };
 }
 
-/**
- * Parse just the "## Up Next" section of content/TODO.md into checklist
- * items. Returns [] when the file is missing (fresh local dev without
- * content cloned) or the section can't be found, rather than throwing.
- */
-export async function getUpNextItems(): Promise<TodoItem[]> {
-  const raw = await readFile(TODO_PATH);
-  if (!raw) return [];
-  return parseUpNextSection(raw)?.items ?? [];
+/** The displayed order and the save precondition must come from one read. */
+export async function getUpNextSnapshot() {
+  const file = await readFileWithSha(TODO_PATH);
+  if (!file) return null;
+  const section = parseUpNextSection(file.content);
+  return section ? { blobSha: file.sha, items: section.items } : null;
 }
 
-/**
- * Rewrite the raw file content so the "## Up Next" bullets appear in
- * `newOrder` (an array of each item's exact current text, in the desired
- * new order). Everything else in the file — every other section, blank
- * lines, the heading itself — is left byte-for-byte untouched; only the
- * bullet lines within the section are permuted in place.
- *
- * Throws TodoConflictError if the section can't be found, the item
- * count doesn't match, or any text in `newOrder` doesn't correspond to
- * a current item — all signs the file changed elsewhere since the
- * client loaded it.
+export async function getUpNextItems(): Promise<TodoItem[]> {
+  return (await getUpNextSnapshot())?.items ?? [];
+}
+
+/** Order contains zero-based positions from the exact snapshot the user saw.
+ * Move original lines verbatim so duplicate text, checkbox case and spacing survive.
  */
-export function reorderUpNext(raw: string, newOrder: string[]): string {
+export function reorderUpNext(raw: string, order: number[]): string {
   const section = parseUpNextSection(raw);
-  if (!section) {
-    throw new TodoConflictError("'## Up Next' section not found");
-  }
-  const { lines, bulletLineIndices, items } = section;
-
-  if (newOrder.length !== items.length) {
-    throw new TodoConflictError(
-      `Expected ${items.length} items, got ${newOrder.length} — the file may have changed. Refresh and try again.`
-    );
-  }
-
-  // Multiset of current items keyed by text, so we can validate the
-  // incoming order is a true permutation of what's on disk right now
-  // rather than trusting client-supplied text blindly.
-  const byText = new Map<string, TodoItem[]>();
-  for (const item of items) {
-    const bucket = byText.get(item.text) ?? [];
-    bucket.push(item);
-    byText.set(item.text, bucket);
+  if (!section) throw new TodoConflictError("Up Next section missing.");
+  const { lines, bulletLineIndices } = section;
+  if (
+    order.length !== bulletLineIndices.length ||
+    new Set(order).size !== order.length ||
+    order.some(i => !Number.isInteger(i) || i < 0 || i >= order.length)
+  ) {
+    throw new TodoConflictError("Order must include each original position exactly once.");
   }
 
-  const reordered: TodoItem[] = [];
-  for (const text of newOrder) {
-    const bucket = byText.get(text);
-    if (!bucket || bucket.length === 0) {
-      throw new TodoConflictError(
-        "An item no longer matches the file on disk. Refresh and try again."
-      );
-    }
-    reordered.push(bucket.shift()!);
-  }
-
-  const newLines = [...lines];
-  bulletLineIndices.forEach((lineIdx, i) => {
-    const item = reordered[i];
-    newLines[lineIdx] = `- [${item.checked ? "x" : " "}] ${item.text}`;
+  const result = [...lines];
+  bulletLineIndices.forEach((destination, i) => {
+    const source = lines[bulletLineIndices[order[i]]];
+    // Preserve the destination line ending, even for an unterminated last line.
+    result[destination] = source.replace(/\r$/, "") + (lines[destination].endsWith("\r") ? "\r" : "");
   });
-
-  return newLines.join("\n");
+  return result.join("\n");
 }
 
 // Escapes the five HTML-significant characters. Quotes are included
